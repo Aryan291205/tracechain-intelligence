@@ -29,6 +29,8 @@ numpy>=2.0.0
 pandas>=2.2.0
 scikit-learn>=1.5.2
 xgboost>=2.1.0
+# Optional Deep Learning (PyTorch CPU):
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 # Monitoring & Observability
 prometheus-client>=0.21.0

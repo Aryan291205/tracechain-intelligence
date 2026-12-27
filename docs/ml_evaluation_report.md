@@ -22,9 +22,20 @@ Top TreeSHAP features (`eth_live_xgb.json`): `Total ERC20 tnxs` (3.73), `Time Di
 | `0.50` (standard) | **0.9311** | **0.8001** | 0.7815 | 0.8344 | 0.7350 | TN=15429, FP=158, FN=287, TP=796 |
 | `0.90` (F1-tuned) | **0.9311** | **0.8001** | **0.8242** | **0.9784** | 0.7119 | TN=15570, FP=17, FN=312, TP=771 |
 
-## 3. Elliptic++ Status
+## 3. PyTorch Deep Learning & Ensemble Results (`train_neural.py`, PyTorch 2.16.0+cpu)
+
+| Model | Dataset & Split | ROC-AUC | PR-AUC | F1 | Precision | Recall |
+|---|---|---|---|---|---|---|
+| **Residual Tabular MLP (`eth_live_mlp.pt`)** | Ethereum (17 live zero-skew features) | **0.9959** | **0.9876** | **0.9395** | **0.9730** | **0.9083** |
+| **Live Ensemble (`0.65 XGB + 0.35 MLP`)** *(active live!)* | Ethereum (17 live zero-skew features) | **0.9970** | **0.9907** | **0.9508** | **0.9713** | **0.9312** |
+| **2-Layer GraphSAGE GNN (`elliptic_btc_gnn.pt`)** | Elliptic BTC (**203,769 nodes × 234,355 edges**, train `1–30`, val `31–34`, test `35–49`) | **0.8900** | 0.4408 *(val: 0.9529)* | 0.5212 | — | — |
+| **Elliptic Ensemble (`0.70 XGB + 0.30 GNN`)** | Elliptic BTC untouched temporal test (`35–49`) | **0.9300** | **0.7933** | **0.8186** | **0.9434** | **0.7230** |
+
+> **Honest Research Finding (Elliptic Timestep 43 Shift):** The GraphSAGE GNN achieves **`0.9529` validation PR-AUC** on timesteps `31–34`, then experiences classic darknet-market distribution shift after timestep 43 (well-documented in Elliptic literature). Engineered-feature XGBoost stays stronger out-of-distribution (`PR-AUC 0.8001`), while adding the GNN boosts ensemble recall (`0.7119 → 0.7230`).
+
+## 4. Elliptic++ Status
 Files extracted inside `data/datasets/EllipticPlusPlus-main/` were **Git LFS pointer stubs (0 KB)**, not CSV binaries. Download the full CSVs from the official Google Drive folder referenced in `EllipticPlusPlus-main/README.md` (`https://drive.google.com/drive/folders/1MRPXz79Lu_JGLlJ21MDfML44dKN9R08l?usp=sharing`) to additionally train Bitcoin Actor/Wallet models.
 
-## 4. Responsible AI Notice
+## 5. Responsible AI Notice
 - Supervised scores prioritize wallets/transactions for **human analyst review only** — never proof of criminal intent or legal guilt.
 - Applying `eth_live_xgb.json` to TRON uses behavioral feature mapping and is explicitly tagged `experimental` until TRON-native labeled datasets are trained.

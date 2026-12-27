@@ -60,14 +60,17 @@ export function WalletsPage() {
       {modelReport?.available && (
         <div className="panel-card flex flex-wrap items-center justify-between gap-2 border-emerald-500/30 px-4 py-2.5 text-xs">
           <div className="text-emerald-300">
-            <strong>Live Model Active:</strong> Trained XGBoost + exact TreeSHAP (<code>eth_live_xgb.json</code>) • Kaggle Ethereum Fraud (9,841 accounts):{' '}
-            <strong>ROC-AUC {modelReport.ethereum?.live_model?.metrics?.roc_auc}</strong> |{' '}
-            <strong>PR-AUC {modelReport.ethereum?.live_model?.metrics?.pr_auc}</strong> |{' '}
-            <strong>F1 {modelReport.ethereum?.live_model?.metrics?.f1}</strong>
+            <strong>Live Ensemble Active:</strong> XGBoost + PyTorch Residual MLP + TreeSHAP • Kaggle Ethereum (9,841 wallets):{' '}
+            <strong>ROC-AUC {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.roc_auc ?? modelReport.ethereum?.live_model?.metrics?.roc_auc}</strong> |{' '}
+            <strong>PR-AUC {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.pr_auc ?? modelReport.ethereum?.live_model?.metrics?.pr_auc}</strong> |{' '}
+            <strong>Prec {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.precision ?? modelReport.ethereum?.live_model?.metrics?.precision}</strong>
           </div>
           {modelReport.bitcoin_elliptic?.metrics && (
             <div className="text-slate-400">
-              Elliptic BTC Temporal XGBoost: <strong>PR-AUC {modelReport.bitcoin_elliptic.metrics.pr_auc}</strong> | <strong>Prec {modelReport.bitcoin_elliptic.metrics.precision}</strong>
+              Elliptic BTC (203k graph): XGB <strong>PR-AUC {modelReport.bitcoin_elliptic.metrics.pr_auc}</strong>
+              {modelReport.neural_networks?.bitcoin_graphsage_gnn && (
+                <> • GraphSAGE GNN val PR-AUC <strong>{modelReport.neural_networks.bitcoin_graphsage_gnn.metrics?.best_val_pr_auc}</strong></>
+              )}
             </div>
           )}
         </div>

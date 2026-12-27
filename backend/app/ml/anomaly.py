@@ -24,7 +24,9 @@ from app.models.entities import (
 ROOT_DIR = Path(__file__).resolve().parents[3]
 MODELS_DIR = ROOT_DIR / "data" / "models"
 ETH_LIVE_MODEL_PATH = MODELS_DIR / "eth_live_xgb.json"
+ETH_LIVE_MLP_PATH = MODELS_DIR / "eth_live_mlp.pt"
 REPORT_PATH = MODELS_DIR / "training_report.json"
+NEURAL_REPORT_PATH = MODELS_DIR / "neural_training_report.json"
 
 MODEL_NAME_IF = "IsolationForest"
 MODEL_VERSION_IF = "1.0.0-baseline"
@@ -41,6 +43,46 @@ FEATURE_LABELS = {
 }
 
 _XGB_CACHE: Dict[str, Any] = {"loaded": False, "booster": None, "features": None, "threshold": 0.47, "metrics": None}
+_MLP_CACHE: Dict[str, Any] = {"loaded": False, "model": None, "meta": None}
+
+
+def _load_mlp_live():
+    if _MLP_CACHE["loaded"]:
+        return _MLP_CACHE
+    _MLP_CACHE["loaded"] = True
+    try:
+        if ETH_LIVE_MLP_PATH.exists():
+            import torch
+            import torch.nn as nn
+
+            class _ResBlock(nn.Module):
+                def __init__(self, dim: int, dropout: float = 0.25):
+                    super().__init__()
+                    self.block = nn.Sequential(
+                        nn.LayerNorm(dim), nn.SiLU(), nn.Dropout(dropout), nn.Linear(dim, dim),
+                        nn.LayerNorm(dim), nn.SiLU(), nn.Dropout(dropout), nn.Linear(dim, dim),
+                    )
+                def forward(self, x):
+                    return x + self.block(x)
+
+            class _ResMLP(nn.Module):
+                def __init__(self, in_dim: int, hidden_dim: int = 128, dropout: float = 0.25):
+                    super().__init__()
+                    self.in_proj = nn.Sequential(nn.Linear(in_dim, hidden_dim), nn.LayerNorm(hidden_dim), nn.SiLU())
+                    self.res1 = _ResBlock(hidden_dim, dropout)
+                    self.res2 = _ResBlock(hidden_dim, dropout)
+                    self.out = nn.Sequential(nn.LayerNorm(hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
+                def forward(self, x):
+                    return self.out(self.res2(self.res1(self.in_proj(x)))).squeeze(-1)
+
+            ckpt = torch.load(str(ETH_LIVE_MLP_PATH), map_location="cpu", weights_only=True)
+            m = _ResMLP(in_dim=ckpt["in_dim"], hidden_dim=ckpt["hidden_dim"])
+            m.load_state_dict(ckpt["state_dict"])
+            m.eval()
+            _MLP_CACHE.update({"model": m, "meta": ckpt})
+    except Exception:
+        _MLP_CACHE["model"] = None
+    return _MLP_CACHE
 
 
 def _load_xgb_live():
@@ -69,6 +111,8 @@ def get_training_report() -> Dict[str, Any]:
     if not REPORT_PATH.exists():
         return {"available": False, "message": "No local trained model report found. Run python -m app.ml.train_models after placing datasets in data/datasets/."}
     data = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    if NEURAL_REPORT_PATH.exists():
+        data["neural_networks"] = json.loads(NEURAL_REPORT_PATH.read_text(encoding="utf-8"))
     data["available"] = True
     return data
 
@@ -233,14 +277,34 @@ def score_wallet_anomaly(
         fnames = xgb_bundle["features"]
         vec = np.array([[fmap.get(f, 0.0) for f in fnames]], dtype=np.float32)
         dm = xgb.DMatrix(vec, feature_names=fnames)
-        prob = float(xgb_bundle["booster"].predict(dm)[0])
+        xgb_prob = float(xgb_bundle["booster"].predict(dm)[0])
         contribs = xgb_bundle["booster"].predict(dm, pred_contribs=True)[0][:-1]  # exact TreeSHAP!
+
+        # Blend with trained PyTorch Residual MLP when available (real 0.65 XGB + 0.35 MLP Ensemble!)
+        mlp_prob = None
+        mlp_bundle = _load_mlp_live()
+        if mlp_bundle["model"] is not None:
+            import torch
+            meta = mlp_bundle["meta"]
+            raw_v = np.array([fmap.get(f, 0.0) for f in meta["features"]], dtype=np.float32)
+            raw_v = np.where(np.isfinite(raw_v), raw_v, np.array(meta["medians"], dtype=np.float32))
+            log_v = np.sign(raw_v) * np.log1p(np.abs(raw_v))
+            mean_v = np.array(meta["scaler_mean"], dtype=np.float32)
+            scale_v = np.array(meta["scaler_scale"], dtype=np.float32)
+            scaled_v = np.clip((log_v - mean_v) / np.where(scale_v > 1e-8, scale_v, 1.0), -8.0, 8.0)
+            with torch.no_grad():
+                mlp_prob = float(torch.sigmoid(mlp_bundle["model"](torch.from_numpy(scaled_v).unsqueeze(0))).item())
+            prob = 0.65 * xgb_prob + 0.35 * mlp_prob
+            model_name = "Ensemble(XGBoost+PyTorchMLP)+TreeSHAP"
+        else:
+            prob = xgb_prob
+            model_name = "XGBoost+TreeSHAP"
 
         score = round(prob * 100.0, 1)
         thr = xgb_bundle["threshold"]
         if prob >= max(thr, 0.7):
             tier = "HIGH_REVIEW_PRIORITY"
-            decision = "High-priority analyst review recommended (trained XGBoost)"
+            decision = "High-priority analyst review recommended"
         elif prob >= thr * 0.75:
             tier = "ELEVATED"
             decision = "Elevated behavioral risk indicators — inspect counterparties"
@@ -262,8 +326,7 @@ def score_wallet_anomaly(
         contributions.sort(key=lambda x: abs(x["deviation_z"]), reverse=True)
 
         m_info = xgb_bundle["metrics"] or {}
-        model_name = "XGBoost+TreeSHAP"
-        model_version = f"eth_live_v1 (PR-AUC={m_info.get('pr_auc', 'N/A')}, F1={m_info.get('f1', 'N/A')})"
+        model_version = f"eth_live_v1 (xgb={round(xgb_prob*100,1)}%" + (f", mlp={round(mlp_prob*100,1)}%)" if mlp_prob is not None else ")")
         is_exp = wallet.network != "ethereum"
         limitation = (
             "Trained on Kaggle's real Ethereum Fraud Detection Dataset (9,841 accounts, zero-skew live features, "
