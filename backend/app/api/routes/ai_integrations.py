@@ -26,6 +26,7 @@ from app.integrations.connectors import (
 )
 from app.integrations.sahyog_client import SahyogAPIClient, verify_hmac_signature
 from app.ml.anomaly import score_wallet_anomaly
+from app.graph_engine.live_tracer import run_recursive_live_crawl
 from app.models.entities import (
     CaseAssignment,
     DocumentChunk,
@@ -291,15 +292,26 @@ async def sahyog_inbound_wallet_webhook(
     fetch_status = "SKIPPED"
     inserted_txs = 0
     provider_used = "local_db"
+    crawl_summary = None
     if prefer_live:
-        resp = await adapter.fetch_address_activity(vres.address, limit=20)
-        fetch_status = resp.status.value
-        provider_used = resp.provider
-        if resp.status == FetchStatus.OK and resp.transactions:
-            inserted_txs = persist_normalized_transactions(db, resp.transactions, case_id=case.id)
-            wallet.data_provenance = "LIVE_BLOCKCHAIN"
-            wallet.provider = resp.provider
-            wallet.coverage_status = "OK"
+        crawl_res = await run_recursive_live_crawl(
+            db=db,
+            start_address=vres.address,
+            network=network,
+            case_id=case.id,
+            direction="outgoing",
+            max_depth=2,
+            max_wallets=5,
+            tx_limit_per_wallet=15,
+            prefer_live=True,
+        )
+        crawl_summary = crawl_res.get("crawl_summary")
+        freeze_candidates = crawl_res.get("freeze_review_candidates", [])
+        fetch_status = "LIVE_RECURSIVE_CRAWL_OK" if not crawl_summary.get("errors") else "PARTIAL_LIVE_CRAWL"
+        inserted_txs = crawl_summary.get("total_new_live_txs", 0)
+        provider_used = f"{network}_multi_hop_live_crawler"
+    else:
+        freeze_candidates = []
     recalculate_wallet_profile(db, wallet)
 
     attribution = attribute_wallet_to_vasps(db, wallet, case_id=case.id, max_hops=4, persist=True)
@@ -314,6 +326,8 @@ async def sahyog_inbound_wallet_webhook(
         "blockchain_fetch_status": fetch_status,
         "provider": provider_used,
         "transactions_ingested": inserted_txs,
+        "multi_hop_crawl_summary": crawl_summary,
+        "freeze_review_candidates": freeze_candidates,
         "nearest_vasp": attribution.get("nearest_vasp"),
         "attribution_status": attribution.get("overall_status"),
         "anomaly_score": ml_res.get("anomaly_score"),

@@ -99,6 +99,17 @@ class TraceRequest(BaseModel):
     min_amount: Optional[float] = None
 
 
+class LiveCrawlRequest(BaseModel):
+    address: str
+    network: str
+    case_id: Optional[int] = None
+    direction: str = "outgoing"
+    max_depth: int = Field(default=2, ge=1, le=3)
+    max_wallets: int = Field(default=8, ge=1, le=15)
+    tx_limit_per_wallet: int = Field(default=20, ge=5, le=40)
+    prefer_live: bool = True
+
+
 class VASPAttributeRequest(BaseModel):
     wallet_id: Optional[int] = None
     address: Optional[str] = None

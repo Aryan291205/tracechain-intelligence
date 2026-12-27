@@ -10,6 +10,7 @@ from app.core.permissions import UserRole, require_roles
 from app.cross_chain.engine import analyze_cross_chain_correlations
 from app.evidence.audit import append_audit_event
 from app.graph_engine.engine import neo4j_status, trace_fund_flow
+from app.graph_engine.live_tracer import run_recursive_live_crawl
 from app.intelligence.correlation import discover_cross_complaint_links, serialize_links_for_user
 from app.models.entities import (
     AttributionFinding,
@@ -21,6 +22,7 @@ from app.models.entities import (
 )
 from app.schemas import (
     CorrelationReviewRequest,
+    LiveCrawlRequest,
     TraceRequest,
     VASPAttributeRequest,
     VASPLabelCreateRequest,
@@ -51,6 +53,30 @@ def trace_graph(body: TraceRequest, user: User = Depends(get_current_user), db: 
     )
     result["graph_engine"] = neo4j_status()
     return result
+
+
+@router.post("/tracing/live-crawl")
+async def trace_live_crawl(body: LiveCrawlRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR, UserRole.INVESTIGATOR, UserRole.FORENSIC_ANALYST])
+    res = await run_recursive_live_crawl(
+        db=db,
+        start_address=body.address.strip(),
+        network=body.network.strip().lower(),
+        case_id=body.case_id,
+        direction=body.direction,
+        max_depth=body.max_depth,
+        max_wallets=body.max_wallets,
+        tx_limit_per_wallet=body.tx_limit_per_wallet,
+        prefer_live=body.prefer_live,
+    )
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Live crawl failed."))
+    append_audit_event(
+        db, action="MULTI_HOP_LIVE_CRAWL", actor_id=user.id, actor_email=user.email,
+        case_id=body.case_id, resource_type="graph", resource_id=res["start_address"],
+        event_data=res["crawl_summary"], commit=True,
+    )
+    return res
 
 
 @router.get("/graph/status")

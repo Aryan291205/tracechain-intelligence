@@ -20,6 +20,7 @@ from app.core.exceptions import TraceChainError
 from app.core.logging import logger
 from app.core.metrics import HTTP_REQUEST_LATENCY, HTTP_REQUESTS_TOTAL, metrics_response
 from app.services.seed_demo import seed_demo_data
+from app.services.seed_public_intel import seed_public_intelligence
 
 settings = get_settings()
 
@@ -28,13 +29,16 @@ settings = get_settings()
 async def lifespan(_app: FastAPI):
     logger.info("Starting %s v%s (demo_mode=%s, auth_mode=%s)", settings.APP_NAME, settings.APP_VERSION, settings.DEMO_MODE, settings.AUTH_MODE)
     Base.metadata.create_all(bind=engine)
-    if settings.DEMO_MODE:
-        db = SessionLocal()
-        try:
+    db = SessionLocal()
+    try:
+        added_pub = seed_public_intelligence(db)
+        if added_pub:
+            logger.info("Loaded %d public mainnet entity labels (PUBLIC_INTELLIGENCE).", added_pub)
+        if settings.DEMO_MODE:
             seed_demo_data(db)
             logger.info("Demo dataset verification/seeding complete.")
-        finally:
-            db.close()
+    finally:
+        db.close()
     yield
     logger.info("Shutting down %s", settings.APP_NAME)
 

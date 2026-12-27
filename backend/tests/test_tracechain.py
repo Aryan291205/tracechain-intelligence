@@ -259,3 +259,33 @@ def test_sahyog_hmac_webhook_security_and_pipeline(client):
     assert body["result"]["auto_submitted_legal_notice"] is False
     assert body["result"]["disclosure_draft_ready"] is True
 
+
+def test_public_intel_tagpack_and_live_crawl_auto_stop(client):
+    tok = _login(client, "priya.sharma@i4c.gov.in.demo", "TraceChain@2026!")
+
+    # Public intelligence TagPack loaded cleanly and separated from DEMO_DATA
+    labels = client.get("/api/v1/vasp/labels", headers=_auth(tok)).json()["labels"]
+    pub_labels = [l for l in labels if l["data_provenance"] == "PUBLIC_INTELLIGENCE"]
+    assert len(pub_labels) >= 8
+    assert any("Binance" in l["vasp_name"] for l in pub_labels)
+    assert any("Tornado" in l["vasp_name"] for l in pub_labels)
+
+    # Recursive crawl (prefer_live=False in offline CI) traces seeded TRON INV001 suspect -> stops at labeled VASP
+    c1 = next(c for c in client.get("/api/v1/cases", headers=_auth(tok)).json()["cases"] if c["case_reference"] == "TRC-2026-INV001")
+    wallets = client.get(f"/api/v1/wallets?case_id={c1['id']}", headers=_auth(tok)).json()["wallets"]
+    suspect_tron = next(w for w in wallets if w["network"] == "tron" and w["role_hint"] == "suspect")
+    r = client.post("/api/v1/tracing/live-crawl", json={
+        "address": suspect_tron["address"],
+        "network": "tron",
+        "direction": "outgoing",
+        "max_depth": 3,
+        "max_wallets": 8,
+        "prefer_live": False,
+    }, headers=_auth(tok))
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["ok"] is True
+    assert data["crawl_summary"]["wallets_crawled"] >= 2
+    assert data["crawl_summary"]["stopped_at_known_entities"] >= 1
+    assert len(data["freeze_review_candidates"]) >= 1
+

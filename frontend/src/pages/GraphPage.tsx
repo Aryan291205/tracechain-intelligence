@@ -25,9 +25,11 @@ export function GraphPage() {
   const [direction, setDirection] = useState<'outgoing' | 'incoming' | 'both'>('both');
   const [maxDepth, setMaxDepth] = useState(4);
   const [graphData, setGraphData] = useState<any>(null);
+  const [crawlResult, setCrawlResult] = useState<any>(null);
   const [selected, setSelected] = useState<any>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [crawling, setCrawling] = useState(false);
 
   const { data: walletsData } = useQuery({
     queryKey: ['wallets-graph-pick'],
@@ -54,6 +56,30 @@ export function GraphPage() {
       setErr(formatError(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runLiveCrawl = async () => {
+    if (!address) return;
+    setCrawling(true);
+    setErr('');
+    setSelected(null);
+    try {
+      const { data } = await api.post('/tracing/live-crawl', {
+        address,
+        network,
+        direction,
+        max_depth: Math.min(maxDepth, 3),
+        max_wallets: 8,
+        tx_limit_per_wallet: 20,
+        prefer_live: true,
+      });
+      setCrawlResult(data);
+      setGraphData(data.graph);
+    } catch (e) {
+      setErr(formatError(e));
+    } finally {
+      setCrawling(false);
     }
   };
 
@@ -152,7 +178,9 @@ export function GraphPage() {
           <select className="input-dark text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
             <option value="tron">TRON</option>
             <option value="ethereum">Ethereum</option>
+            <option value="polygon">Polygon</option>
             <option value="bitcoin">Bitcoin</option>
+            <option value="solana">Solana</option>
           </select>
         </div>
         <div>
@@ -173,12 +201,59 @@ export function GraphPage() {
           <label className="mb-1 block text-[11px] text-slate-400">Max Hops ({maxDepth})</label>
           <input type="range" min={1} max={6} value={maxDepth} onChange={(e) => setMaxDepth(Number(e.target.value))} className="mt-2 w-full accent-cyan-500" />
         </div>
-        <div className="flex items-end">
-          <button className="btn-primary w-full text-xs" onClick={() => runTrace()} disabled={busy}>
-            <Play className="h-3.5 w-3.5" /> {busy ? 'Tracing...' : 'Trace Flow'}
+        <div className="flex items-end gap-1.5">
+          <button className="btn-secondary text-xs" onClick={() => runTrace()} disabled={busy || crawling}>
+            <Play className="h-3.5 w-3.5" /> {busy ? '...' : 'Trace DB'}
+          </button>
+          <button className="btn-primary text-xs" onClick={runLiveCrawl} disabled={crawling || busy}>
+            {crawling ? 'Crawling...' : 'Live Crawl'}
           </button>
         </div>
       </div>
+
+      {crawlResult && (
+        <div className="panel-card space-y-3 border-emerald-500/30 p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-emerald-300">
+              Live Recursive Multi-Hop Crawl Complete — {crawlResult.crawl_summary.wallets_crawled} wallet(s) crawled, {crawlResult.crawl_summary.total_new_live_txs} new live tx(s) ingested
+            </span>
+            <span className="text-[11px] text-slate-400">
+              Auto-stopped at {crawlResult.crawl_summary.stopped_at_known_entities} known VASP/bridge/mixer endpoint(s)
+            </span>
+          </div>
+          {crawlResult.crawl_summary.errors?.length > 0 && (
+            <NoticeBox tone="amber">
+              Partial crawl warnings: {crawlResult.crawl_summary.errors.map((e: any) => `${e.address.slice(0, 8)} (${e.status})`).join(', ')}
+            </NoticeBox>
+          )}
+          {crawlResult.freeze_review_candidates?.length > 0 && (
+            <div>
+              <div className="mb-1.5 font-semibold text-amber-300">Priority Freeze-Review Candidates (Human Officer Approval Required)</div>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {crawlResult.freeze_review_candidates.map((fc: any, idx: number) => (
+                  <div key={idx} className="rounded border border-amber-500/30 bg-amber-500/5 p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">{fc.entity}</span>
+                      <StatusBadge status={fc.priority} />
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-300">{fc.target_type} • Hop {fc.hop_distance}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">{fc.recommended_action}</div>
+                    {fc.lawful_disclosure_contact && (
+                      <div className="mt-1 break-all font-mono text-[10px] text-cyan-300">{fc.lawful_disclosure_contact}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {crawlResult.bridge_and_mixer_hits?.length > 0 && (
+            <NoticeBox tone="red">
+              Detected {crawlResult.bridge_and_mixer_hits.length} on-chain Bridge/Mixer interaction(s):{' '}
+              {crawlResult.bridge_and_mixer_hits.slice(0, 4).map((h: any) => `${h.protocol} (${h.amount} ${h.asset})`).join(' • ')}
+            </NoticeBox>
+          )}
+        </div>
+      )}
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
