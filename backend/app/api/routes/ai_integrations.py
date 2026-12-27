@@ -25,7 +25,7 @@ from app.integrations.connectors import (
     simulate_ncrp_sync,
 )
 from app.integrations.sahyog_client import SahyogAPIClient, verify_hmac_signature
-from app.ml.anomaly import score_wallet_anomaly
+from app.ml.anomaly import get_training_report, score_wallet_anomaly
 from app.graph_engine.live_tracer import run_recursive_live_crawl
 from app.models.entities import (
     CaseAssignment,
@@ -53,6 +53,11 @@ async def ai_assistant(body: AIQueryRequest, user: User = Depends(get_current_us
         event_data={"engine": result["engine"], "citations": len(result["citations"])}, commit=True,
     )
     return result
+
+
+@router.get("/ai/model-report")
+def ai_model_report(_user: User = Depends(get_current_user)):
+    return get_training_report()
 
 
 @router.get("/ai/ml-assessments")

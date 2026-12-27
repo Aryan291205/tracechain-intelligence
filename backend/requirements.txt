@@ -26,6 +26,7 @@ networkx>=3.4.0
 
 # ML & Explainable AI
 numpy>=2.0.0
+pandas>=2.2.0
 scikit-learn>=1.5.2
 xgboost>=2.1.0
 

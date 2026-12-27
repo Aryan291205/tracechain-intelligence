@@ -19,6 +19,11 @@ export function WalletsPage() {
     queryFn: async () => (await api.get('/wallets')).data,
   });
 
+  const { data: modelReport } = useQuery({
+    queryKey: ['ai-model-report'],
+    queryFn: async () => (await api.get('/ai/model-report')).data,
+  });
+
   const validateMut = useMutation({
     mutationFn: async () => (await api.post('/wallets/validate', { address, network })).data,
     onSuccess: (d) => {
@@ -49,8 +54,24 @@ export function WalletsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Multi-Chain Wallet Intelligence & ML Analysis"
-        subtitle="Validate addresses cryptographically, retrieve live or indexed transactions, attribute nearest VASPs, and inspect experimental Isolation Forest indicators."
+        subtitle="Validate addresses cryptographically, retrieve live transactions, attribute nearest VASPs, and score with trained XGBoost + exact TreeSHAP."
       />
+
+      {modelReport?.available && (
+        <div className="panel-card flex flex-wrap items-center justify-between gap-2 border-emerald-500/30 px-4 py-2.5 text-xs">
+          <div className="text-emerald-300">
+            <strong>Live Model Active:</strong> Trained XGBoost + exact TreeSHAP (<code>eth_live_xgb.json</code>) • Kaggle Ethereum Fraud (9,841 accounts):{' '}
+            <strong>ROC-AUC {modelReport.ethereum?.live_model?.metrics?.roc_auc}</strong> |{' '}
+            <strong>PR-AUC {modelReport.ethereum?.live_model?.metrics?.pr_auc}</strong> |{' '}
+            <strong>F1 {modelReport.ethereum?.live_model?.metrics?.f1}</strong>
+          </div>
+          {modelReport.bitcoin_elliptic?.metrics && (
+            <div className="text-slate-400">
+              Elliptic BTC Temporal XGBoost: <strong>PR-AUC {modelReport.bitcoin_elliptic.metrics.pr_auc}</strong> | <strong>Prec {modelReport.bitcoin_elliptic.metrics.precision}</strong>
+            </div>
+          )}
+        </div>
+      )}
 
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 

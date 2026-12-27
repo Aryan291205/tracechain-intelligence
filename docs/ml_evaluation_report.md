@@ -1,0 +1,30 @@
+# ML Model Evaluation Report — TRACECHAIN INTELLIGENCE
+
+Trained using [train_models.py](../backend/app/ml/train_models.py) with **XGBoost 3.5.0** and **native exact TreeSHAP** (`pred_contribs=True`). No synthetic labels used for supervised evaluation.
+
+## 1. Ethereum Fraud Detection Dataset (`vagifa/ethereum-frauddetection-dataset`)
+- **Total rows:** 9,841 labeled accounts (22.14% fraudulent, `scale_pos_weight = 3.516`)
+
+| Model | Features | ROC-AUC | PR-AUC | F1 | Precision | Recall | Confusion Matrix (Test n=1,969) |
+|---|---|---|---|---|---|---|---|
+| **Full Benchmark (`eth_fraud_full_xgb.json`)** | 38 numeric | **0.9983** *(5-fold CV: 0.9988)* | **0.9949** *(5-fold CV: 0.9964)* | **0.9710** *(5-fold CV: 0.9721)* | **0.9813** | **0.9610** | TN=1525, FP=8, FN=17, TP=419 (`thr=0.40`) |
+| **Live Production (`eth_live_xgb.json`)** *(zero train/serve skew)* | 17 live-computable | **0.9971** | **0.9911** | **0.9563** | **0.9585** | **0.9541** | TN=1515, FP=18, FN=20, TP=416 (`thr=0.47`) |
+
+Top TreeSHAP features (`eth_live_xgb.json`): `Total ERC20 tnxs` (3.73), `Time Diff between first and last (Mins)` (1.44), `Unique Received From Addresses` (1.16), `avg val received` (0.72), `total transactions` (0.53).
+
+## 2. Elliptic Bitcoin Transactions Dataset (`ellipticco/elliptic-data-set`)
+- **Total transactions:** 203,769 (46,564 labeled: 4,545 illicit, 42,019 licit; 157,205 unknown excluded)
+- **Split strategy:** **Strict chronological split** — train on timesteps **1–34** (29,894 rows), test on timesteps **35–49** (16,670 rows, 1,083 illicit) — **zero future leakage**
+- **Class imbalance weight:** `scale_pos_weight = 7.635`
+
+| Threshold | ROC-AUC | PR-AUC | F1 | Precision | Recall | Confusion Matrix (Test n=16,670) |
+|---|---|---|---|---|---|---|
+| `0.50` (standard) | **0.9311** | **0.8001** | 0.7815 | 0.8344 | 0.7350 | TN=15429, FP=158, FN=287, TP=796 |
+| `0.90` (F1-tuned) | **0.9311** | **0.8001** | **0.8242** | **0.9784** | 0.7119 | TN=15570, FP=17, FN=312, TP=771 |
+
+## 3. Elliptic++ Status
+Files extracted inside `data/datasets/EllipticPlusPlus-main/` were **Git LFS pointer stubs (0 KB)**, not CSV binaries. Download the full CSVs from the official Google Drive folder referenced in `EllipticPlusPlus-main/README.md` (`https://drive.google.com/drive/folders/1MRPXz79Lu_JGLlJ21MDfML44dKN9R08l?usp=sharing`) to additionally train Bitcoin Actor/Wallet models.
+
+## 4. Responsible AI Notice
+- Supervised scores prioritize wallets/transactions for **human analyst review only** — never proof of criminal intent or legal guilt.
+- Applying `eth_live_xgb.json` to TRON uses behavioral feature mapping and is explicitly tagged `experimental` until TRON-native labeled datasets are trained.
