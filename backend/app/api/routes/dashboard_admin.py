@@ -1,0 +1,179 @@
+from collections import Counter
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.blockchain.registry import get_adapter_registry
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.permissions import UserRole, get_accessible_case_ids, require_roles
+from app.evidence.audit import verify_audit_chain
+from app.graph_engine.engine import neo4j_status
+from app.models.entities import (
+    AttributionFinding,
+    AuditEvent,
+    BackgroundJob,
+    CrossChainCorrelation,
+    CrossComplaintLink,
+    EvidenceItem,
+    InvestigationCase,
+    MLAssessment,
+    Report,
+    Transaction,
+    User,
+    VASP,
+    Wallet,
+)
+
+router = APIRouter(tags=["Dashboard, Health & Admin"])
+settings = get_settings()
+
+
+@router.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "service": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "demo_mode": settings.DEMO_MODE,
+        "auth_mode": settings.AUTH_MODE,
+        "live_blockchain_apis": settings.ENABLE_LIVE_BLOCKCHAIN_APIS,
+    }
+
+
+@router.get("/health/ready")
+def health_ready(db: Session = Depends(get_db)):
+    try:
+        db.query(User.id).first()
+        db_ok = True
+    except Exception:
+        db_ok = False
+    return {"ready": db_ok, "database": "ok" if db_ok else "error", "graph": neo4j_status()}
+
+
+@router.get("/dashboard/overview")
+def dashboard_overview(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    accessible = get_accessible_case_ids(db, user)
+    cq = db.query(InvestigationCase)
+    if accessible is not None:
+        cq = cq.filter(InvestigationCase.id.in_(list(accessible))) if accessible else cq.filter(InvestigationCase.id == -1)
+    cases = cq.all()
+
+    wallets = db.query(Wallet).all()
+    txs = db.query(Transaction).all()
+    findings = db.query(AttributionFinding).all()
+    links = db.query(CrossComplaintLink).all()
+    evs = db.query(EvidenceItem).all()
+    mls = db.query(MLAssessment).all()
+    xc = db.query(CrossChainCorrelation).all()
+    reports = db.query(Report).all()
+    vasp_map = {v.id: v.name for v in db.query(VASP).all()}
+
+    net_counts = Counter(t.network.upper() for t in txs)
+    asset_vol = Counter()
+    for t in txs:
+        asset_vol[t.asset_symbol] += float(t.amount or 0)
+    status_counts = Counter(c.status for c in cases)
+    vasp_attr_counts = Counter(f.attribution_status for f in findings)
+    risk_counts = Counter(m.risk_tier for m in mls)
+
+    # Monthly/day timeline from tx timestamps
+    timeline_counter = Counter()
+    for t in txs:
+        if t.timestamp:
+            timeline_counter[t.timestamp.strftime("%Y-%m-%d")] += 1
+    tx_timeline = [{"date": k, "transactions": v} for k, v in sorted(timeline_counter.items())[-14:]]
+
+    recent_audit = db.query(AuditEvent).order_by(AuditEvent.sequence.desc()).limit(8).all()
+    audit_chain = verify_audit_chain(db)
+
+    return {
+        "demo_mode": settings.DEMO_MODE,
+        "provenance_banner": (
+            "Mixed / DEMO MODE active — demonstration records are explicitly tagged DEMO_DATA and never mixed silently with LIVE_BLOCKCHAIN records."
+            if settings.DEMO_MODE
+            else "Live environment active."
+        ),
+        "kpis": {
+            "total_cases": len(cases),
+            "active_cases": sum(1 for c in cases if c.status in ("NEW", "UNDER_INVESTIGATION", "PENDING_REVIEW")),
+            "wallets_analyzed": len(wallets),
+            "transactions_analyzed": len(txs),
+            "vasp_attributions": len(findings),
+            "cross_complaint_links": len(links),
+            "cross_chain_correlations": len(xc),
+            "evidence_items": len(evs),
+            "reports_generated": len(reports),
+            "high_priority_wallets": sum(1 for m in mls if m.risk_tier == "HIGH_REVIEW_PRIORITY"),
+            "audit_chain_status": audit_chain["status"],
+        },
+        "charts": {
+            "network_distribution": [{"name": k, "count": v} for k, v in net_counts.items()],
+            "case_status_distribution": [{"name": k.replace("_", " "), "count": v} for k, v in status_counts.items()],
+            "vasp_attribution_tiers": [{"name": k.replace("_", " "), "count": v} for k, v in vasp_attr_counts.items()],
+            "risk_distribution": [{"name": k.replace("_", " "), "count": v} for k, v in risk_counts.items()],
+            "transaction_timeline": tx_timeline,
+        },
+        "recent_cases": [
+            {
+                "id": c.id,
+                "case_reference": c.case_reference,
+                "title": c.title,
+                "fraud_category": c.fraud_category,
+                "status": c.status,
+                "priority": c.priority,
+                "data_provenance": c.data_provenance,
+                "updated_at": c.updated_at.isoformat(),
+            }
+            for c in sorted(cases, key=lambda x: x.updated_at, reverse=True)[:6]
+        ],
+        "recent_vasp_findings": [
+            {
+                "id": f.id,
+                "vasp_name": vasp_map.get(f.vasp_id, "Unknown"),
+                "status": f.attribution_status,
+                "hop_distance": f.hop_distance,
+                "data_provenance": f.data_provenance,
+            }
+            for f in findings[:6]
+        ],
+        "recent_activity": [
+            {
+                "sequence": a.sequence,
+                "action": a.action,
+                "actor_email": a.actor_email,
+                "resource_id": a.resource_id,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in recent_audit
+        ],
+    }
+
+
+@router.get("/admin/system-status")
+def admin_system_status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.AUDITOR, UserRole.SENIOR_INVESTIGATOR])
+    jobs = db.query(BackgroundJob).order_by(BackgroundJob.created_at.desc()).limit(20).all()
+    return {
+        "database_url_scheme": settings.DATABASE_URL.split("://")[0],
+        "auth_mode": settings.AUTH_MODE,
+        "storage_backend": settings.STORAGE_BACKEND,
+        "redis_enabled": settings.REDIS_ENABLED,
+        "vault_enabled": settings.VAULT_ENABLED,
+        "llm_provider": settings.LLM_PROVIDER,
+        "demo_mode": settings.DEMO_MODE,
+        "graph_engine": neo4j_status(),
+        "adapters": get_adapter_registry().list_statuses(),
+        "audit_chain": verify_audit_chain(db),
+        "background_jobs": [
+            {
+                "job_id": j.job_id,
+                "job_type": j.job_type,
+                "status": j.status,
+                "progress": j.progress,
+                "message": j.message,
+                "created_at": j.created_at.isoformat(),
+            }
+            for j in jobs
+        ],
+    }

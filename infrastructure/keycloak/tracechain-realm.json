@@ -1,0 +1,33 @@
+{
+  "realm": "tracechain",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "system_admin", "description": "System Administrator" },
+      { "name": "senior_investigator", "description": "Senior Investigator / Case Supervisor" },
+      { "name": "investigator", "description": "Assigned Case Investigator" },
+      { "name": "forensic_analyst", "description": "Blockchain Forensic Analyst" },
+      { "name": "auditor", "description": "Read-Only Security & Evidence Auditor" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "tracechain-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*", "http://localhost/*"],
+      "webOrigins": ["http://localhost:5173", "http://localhost"]
+    },
+    {
+      "clientId": "tracechain-api",
+      "enabled": true,
+      "bearerOnly": true
+    }
+  ]
+}

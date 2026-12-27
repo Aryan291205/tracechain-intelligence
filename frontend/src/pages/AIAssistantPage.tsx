@@ -1,0 +1,149 @@
+import React, { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Bot, Send } from 'lucide-react';
+import { api, formatError } from '../api';
+import { NoticeBox, PageHeader } from '../components/Badges';
+
+const QUICK_PROMPTS = [
+  'Summarize the fund movement and VASP attribution for this case.',
+  'What are the procedural requirements before preparing a request to a VASP?',
+  'What is the official scope of SAHYOG versus NCRP?',
+  'Are there any cross-complaint links or ML anomaly indicators?',
+];
+
+export function AIAssistantPage() {
+  const [question, setQuestion] = useState('');
+  const [caseId, setCaseId] = useState<string>('');
+  const [history, setHistory] = useState<any[]>([]);
+  const [err, setErr] = useState('');
+
+  const { data: casesData } = useQuery({
+    queryKey: ['cases-ai'],
+    queryFn: async () => (await api.get('/cases')).data,
+  });
+
+  const { data: docsData } = useQuery({
+    queryKey: ['ai-docs'],
+    queryFn: async () => (await api.get('/ai/documents')).data,
+  });
+
+  const askMut = useMutation({
+    mutationFn: async (q: string) =>
+      (await api.post('/ai/assistant', { question: q, case_id: caseId ? Number(caseId) : undefined })).data,
+    onSuccess: (res) => {
+      setHistory((prev) => [res, ...prev]);
+      setQuestion('');
+      setErr('');
+    },
+    onError: (e) => setErr(formatError(e)),
+  });
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="AI Investigation Assistant & ABAC-Scoped RAG"
+        subtitle="Answers strictly cite authorized database records and policy documents. Prompt-injection defenses active."
+      />
+      {err && <NoticeBox tone="red">{err}</NoticeBox>}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
+        <div className="space-y-3 xl:col-span-3">
+          <div className="panel-card space-y-3 p-4">
+            <div className="flex flex-wrap gap-2">
+              <select className="input-dark w-72 text-xs" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
+                <option value="">Global Policy Scope Only (No Case Selected)</option>
+                {(casesData?.cases || []).map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {c.case_reference} — {c.title.slice(0, 40)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                className="input-dark text-sm"
+                placeholder="Ask about wallets, VASP evidence, cross-complaint links, or SOP procedures..."
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && question.trim()) askMut.mutate(question);
+                }}
+              />
+              <button
+                className="btn-primary shrink-0 text-xs"
+                onClick={() => askMut.mutate(question)}
+                disabled={!question.trim() || askMut.isPending}
+              >
+                <Send className="h-3.5 w-3.5" /> {askMut.isPending ? 'Querying...' : 'Ask'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_PROMPTS.map((qp) => (
+                <button
+                  key={qp}
+                  onClick={() => askMut.mutate(qp)}
+                  className="rounded-full border border-borderline bg-obsidian px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500/50 hover:text-cyan-300"
+                >
+                  {qp}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {history.length === 0 && (
+              <div className="panel-card flex flex-col items-center gap-2 py-12 text-center text-sm text-slate-500">
+                <Bot className="h-8 w-8 opacity-40" />
+                <span>Select a case (optional) and submit an investigation query. Every claim cites verified sources.</span>
+              </div>
+            )}
+            {history.map((item, idx) => (
+              <div key={idx} className="panel-card space-y-3 p-4 text-xs">
+                <div className="flex items-center justify-between gap-2 border-b border-borderline pb-2">
+                  <span className="font-semibold text-white">Q: {item.question}</span>
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-cyan-300">{item.engine}</span>
+                </div>
+                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-200">{item.answer}</pre>
+                {item.citations?.length > 0 && (
+                  <div className="border-t border-borderline pt-2">
+                    <div className="mb-1.5 font-semibold text-cyan-400">Retrieved Document Citations ({item.citations.length})</div>
+                    <div className="space-y-1.5">
+                      {item.citations.map((c: any) => (
+                        <div key={c.chunk_id} className="rounded bg-obsidian/70 p-2 text-[11px]">
+                          <div className="flex justify-between text-slate-300">
+                            <strong>{c.document_title} ({c.page_reference}, {c.section})</strong>
+                            <span className="font-mono text-cyan-400">score {c.relevance_score}</span>
+                          </div>
+                          <p className="mt-0.5 text-slate-400">{c.passage}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="panel-card h-fit space-y-2 p-4 text-xs">
+          <div className="font-semibold text-white">Indexed RAG Knowledge Base</div>
+          <p className="text-[11px] text-slate-400">
+            Vector retrieval enforces ABAC case permissions before similarity scoring.
+          </p>
+          <div className="space-y-1.5 pt-1">
+            {(docsData?.documents || []).map((d: any) => (
+              <div key={d.document_id} className="rounded border border-borderline/70 bg-obsidian/60 p-2">
+                <div className="font-medium text-slate-200">{d.title}</div>
+                <div className="mt-0.5 text-[10px] text-slate-500">
+                  Scope: <span className="text-cyan-400">{d.access_scope}</span> • {d.chunks} chunk(s)
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
