@@ -1,0 +1,33 @@
+<!-- Wazuh SIEM Custom Detection Rules for TRACECHAIN INTELLIGENCE -->
+<group name="tracechain,cybercrime,">
+
+  <rule id="100201" level="7">
+    <match>AUTH_LOGIN_FAILED|AUTH_MFA_FAILED</match>
+    <description>TRACECHAIN: Failed investigator authentication or MFA attempt.</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="100202" level="10">
+    <match>SAHYOG_WEBHOOK_REJECTED</match>
+    <description>TRACECHAIN: Rejected SAHYOG webhook due to invalid HMAC-SHA256 signature or replay timestamp.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+  </rule>
+
+  <rule id="100203" level="12">
+    <match>INTEGRITY CHECK FAILED|SIGNATURE INVALID</match>
+    <description>TRACECHAIN: Digital evidence tampering or broken hash-chain detected!</description>
+    <mitre>
+      <id>T1565</id>
+    </mitre>
+  </rule>
+
+  <rule id="100204" level="6">
+    <match>USER_PERMISSION_UPDATED|CASE_ASSIGNED</match>
+    <description>TRACECHAIN: Privileged role or ABAC case assignment modified.</description>
+  </rule>
+
+</group>

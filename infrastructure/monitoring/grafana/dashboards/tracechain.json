@@ -1,0 +1,54 @@
+{
+  "title": "TRACECHAIN INTELLIGENCE — API & Security Operations",
+  "tags": ["tracechain", "cybercrime", "forensics"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP Requests / sec by Status",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (status_code) (rate(tracechain_http_requests_total[1m]))", "legendFormat": "HTTP {{status_code}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "API Latency p95 (seconds)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(tracechain_http_request_duration_seconds_bucket[5m])) by (le, path))", "legendFormat": "{{path}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Total API Requests",
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 5 },
+      "targets": [
+        { "expr": "sum(tracechain_http_requests_total)" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "HTTP 401/403 Auth Denials",
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 5 },
+      "targets": [
+        { "expr": "sum(tracechain_http_requests_total{status_code=~\"401|403\"})" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "HTTP 5xx Errors",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 5 },
+      "targets": [
+        { "expr": "sum(tracechain_http_requests_total{status_code=~\"5..\"})" }
+      ]
+    }
+  ]
+}

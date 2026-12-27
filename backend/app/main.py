@@ -1,3 +1,4 @@
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +18,7 @@ from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.exceptions import TraceChainError
 from app.core.logging import logger
+from app.core.metrics import HTTP_REQUEST_LATENCY, HTTP_REQUESTS_TOTAL, metrics_response
 from app.services.seed_demo import seed_demo_data
 
 settings = get_settings()
@@ -57,16 +59,26 @@ app.add_middleware(
 )
 
 
-# Security Headers Middleware
+# Security Headers & Prometheus Telemetry Middleware
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
+    start = time.perf_counter()
     response = await call_next(request)
+    elapsed = time.perf_counter() - start
+    if request.url.path != "/metrics":
+        HTTP_REQUESTS_TOTAL.labels(request.method, request.url.path, str(response.status_code)).inc()
+        HTTP_REQUEST_LATENCY.labels(request.method, request.url.path).observe(elapsed)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     response.headers["Cache-Control"] = "no-store" if "/api/v1/auth/" in request.url.path else response.headers.get("Cache-Control", "no-cache")
     return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return metrics_response()
 
 
 @app.exception_handler(TraceChainError)

@@ -44,7 +44,18 @@ def compute_merkle_root(hashes: List[str]) -> str:
 
 
 class CryptoKeyManager:
-    """Loads AES-256-GCM and Ed25519 keys from env/Vault, or generates dev-local gitignored keyfiles."""
+    """Loads AES-256-GCM and Ed25519 keys from HashiCorp Vault, env vars, or dev-local gitignored keyfiles."""
+
+    @staticmethod
+    def _load_from_hashicorp_vault(settings) -> Dict[str, str]:
+        import httpx
+        mount = settings.VAULT_MOUNT_PATH.strip("/")
+        parts = mount.split("/", 1)
+        kv_path = f"{parts[0]}/data/{parts[1]}" if len(parts) == 2 else f"secret/data/{mount}"
+        url = f"{settings.VAULT_ADDR.rstrip('/')}/v1/{kv_path}"
+        resp = httpx.get(url, headers={"X-Vault-Token": settings.VAULT_TOKEN}, timeout=5.0)
+        resp.raise_for_status()
+        return (resp.json().get("data") or {}).get("data") or {}
 
     def __init__(self):
         settings = get_settings()
@@ -52,10 +63,23 @@ class CryptoKeyManager:
         keys_dir.mkdir(parents=True, exist_ok=True)
         self.key_source = "dev_local_keyfile"
 
+        aes_hex = settings.EVIDENCE_AES_KEY_HEX
+        ed_seed_hex = settings.SIGNING_ED25519_SEED_HEX
+
+        if settings.VAULT_ENABLED and settings.VAULT_ADDR and settings.VAULT_TOKEN:
+            try:
+                secrets = self._load_from_hashicorp_vault(settings)
+                aes_hex = secrets.get("evidence_aes_key_hex", aes_hex)
+                ed_seed_hex = secrets.get("signing_ed25519_seed_hex", ed_seed_hex)
+                self.key_source = "hashicorp_vault"
+            except Exception as exc:
+                raise RuntimeError(f"HashiCorp Vault key retrieval failed: {exc}") from exc
+
         # AES-256-GCM master key (32 bytes)
-        if settings.EVIDENCE_AES_KEY_HEX:
-            self._aes_key = bytes.fromhex(settings.EVIDENCE_AES_KEY_HEX)
-            self.key_source = "env_secret"
+        if aes_hex:
+            self._aes_key = bytes.fromhex(aes_hex)
+            if self.key_source != "hashicorp_vault":
+                self.key_source = "env_secret"
         else:
             aes_file = keys_dir / "evidence_aes256.key"
             if aes_file.exists():
@@ -72,10 +96,11 @@ class CryptoKeyManager:
             raise ValueError("AES-256-GCM key must be exactly 32 bytes.")
 
         # Ed25519 signing keypair
-        if settings.SIGNING_ED25519_SEED_HEX:
-            seed = bytes.fromhex(settings.SIGNING_ED25519_SEED_HEX)
+        if ed_seed_hex:
+            seed = bytes.fromhex(ed_seed_hex)
             self._ed_private = Ed25519PrivateKey.from_private_bytes(seed)
-            self.key_source = "env_secret"
+            if self.key_source != "hashicorp_vault":
+                self.key_source = "env_secret"
         else:
             pem_file = keys_dir / "evidence_ed25519.pem"
             if pem_file.exists():

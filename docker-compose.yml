@@ -141,6 +141,56 @@ services:
     depends_on:
       - backend
 
+  vault:
+    image: hashicorp/vault:1.18
+    container_name: tracechain-vault
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_TOKEN:-tracechain-dev-root-token}
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+    ports:
+      - "8200:8200"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: tracechain-prometheus
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: tracechain-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_dev_password}
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  sahyog-sandbox:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tracechain-sahyog-sandbox
+    command: python sahyog_sandbox_server.py
+    environment:
+      SAHYOG_API_KEY: ${SAHYOG_API_KEY:-tc-sahyog-sandbox-key-2026}
+      SAHYOG_HMAC_SECRET: ${SAHYOG_HMAC_SECRET:-tc-sahyog-sandbox-hmac-secret-change-in-prod}
+      SAHYOG_WEBHOOK_SECRET: ${SAHYOG_WEBHOOK_SECRET:-tc-sahyog-inbound-webhook-secret-change-in-prod}
+      TRACECHAIN_WEBHOOK_URL: http://backend:8000/api/v1/integrations/sahyog/webhook/report-wallet
+    ports:
+      - "8100:8100"
+    depends_on:
+      - backend
+
   nginx:
     image: nginx:1.27-alpine
     container_name: tracechain-nginx
