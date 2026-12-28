@@ -41,7 +41,7 @@ export function CasesPage() {
       setErr('');
       qc.invalidateQueries({ queryKey: ['cases'] });
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
 
   const noteMut = useMutation({
@@ -50,7 +50,19 @@ export function CasesPage() {
       setNoteText('');
       qc.invalidateQueries({ queryKey: ['case-detail', selectedId] });
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
+  });
+
+  const statusMut = useMutation({
+    mutationFn: async (status: string) =>
+      (await api.patch(`/cases/${selectedId}`, { status })).data,
+    onSuccess: () => {
+      setErr('');
+      setMsg('Case status updated.');
+      qc.invalidateQueries({ queryKey: ['case-detail', selectedId] });
+      qc.invalidateQueries({ queryKey: ['cases'] });
+    },
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
 
   const genReport = async (caseId: number) => {
@@ -143,6 +155,9 @@ export function CasesPage() {
                 </div>
               </button>
             ))}
+            {(data?.cases || []).length === 0 && (
+              <div className="py-6 text-center text-xs text-slate-500">No cases match your search.</div>
+            )}
           </div>
         </div>
 
@@ -161,9 +176,23 @@ export function CasesPage() {
                   <h2 className="mt-1 text-lg font-semibold text-white">{detail.case.title}</h2>
                   <p className="mt-1 text-xs text-slate-400">{detail.case.description}</p>
                 </div>
-                <button className="btn-primary text-xs" onClick={() => genReport(detail.case.id)}>
-                  <FileDown className="h-3.5 w-3.5" /> Generate Signed PDF
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="input-dark w-40 py-1.5 text-xs"
+                    value={detail.case.status}
+                    onChange={(e) => statusMut.mutate(e.target.value)}
+                    disabled={statusMut.isPending}
+                  >
+                    <option value="NEW">New</option>
+                    <option value="UNDER_INVESTIGATION">Active</option>
+                    <option value="PENDING_REVIEW">In Review</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                  <button className="btn-primary text-xs" onClick={() => genReport(detail.case.id)}>
+                    <FileDown className="h-3.5 w-3.5" /> Generate Signed PDF
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs md:grid-cols-4">

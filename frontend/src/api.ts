@@ -2,7 +2,7 @@ import axios from 'axios';
 
 export const api = axios.create({
   baseURL: '/api/v1',
-  timeout: 25000,
+  timeout: 90000,
 });
 
 api.interceptors.request.use((config) => {

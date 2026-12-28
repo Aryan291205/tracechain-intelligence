@@ -32,10 +32,12 @@ export function TransactionsPage() {
         <select className="input-dark w-44 text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
           <option value="">All Networks</option>
           <option value="sepolia">Sepolia (Testnet)</option>
-          <option value="tron">TRON</option>
           <option value="ethereum">Ethereum</option>
-          <option value="polygon">Polygon</option>
+          <option value="tron">TRON</option>
           <option value="bitcoin">Bitcoin</option>
+          <option value="polygon">Polygon</option>
+          <option value="bsc">BNB Smart Chain</option>
+          <option value="solana">Solana</option>
         </select>
       </div>
 
@@ -73,25 +75,36 @@ export function TransactionsPage() {
                 <td className="px-3 py-2"><ProvenanceBadge value={t.data_provenance} /></td>
               </tr>
             ))}
+            {!isLoading && (data?.transactions || []).length === 0 && (
+              <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">No matching transactions found.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
 
       {selected && (
-        <div className="panel-card space-y-2 p-4 text-xs">
+        <div className="panel-card space-y-3 p-4 text-xs">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Transaction Forensic Record</span>
+            <span className="text-sm font-semibold text-white">Transaction Details</span>
             <StatusBadge status={selected.transaction_status} />
           </div>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
             <div><span className="text-slate-500">Hash:</span> <TruncAddr addr={selected.transaction_hash} chars={12} /></div>
+            <div><span className="text-slate-500">Network:</span> <span className="font-mono uppercase text-cyan-300">{selected.network}</span></div>
             <div><span className="text-slate-500">Block:</span> <span className="font-mono text-slate-200">{selected.block_number ?? 'N/A'}</span></div>
-            <div><span className="text-slate-500">Adapter Version:</span> <span className="font-mono text-slate-200">v{selected.adapter_version}</span></div>
+            <div><span className="text-slate-500">From:</span> <TruncAddr addr={selected.from_address} chars={8} /></div>
+            <div><span className="text-slate-500">To:</span> <TruncAddr addr={selected.to_address} chars={8} /></div>
+            <div><span className="text-slate-500">Value:</span> <span className="font-mono font-semibold text-white">{selected.amount} {selected.asset_symbol}</span></div>
           </div>
           {selected.raw_data && (
-            <pre className="overflow-x-auto rounded bg-obsidian p-3 font-mono text-[11px] text-cyan-200">
-              {JSON.stringify(selected.raw_data, null, 2)}
-            </pre>
+            <details className="rounded border border-borderline/70 bg-obsidian/60 p-2">
+              <summary className="cursor-pointer text-[11px] font-medium text-slate-400 hover:text-slate-200">
+                Technical Record
+              </summary>
+              <pre className="mt-2 overflow-x-auto rounded bg-obsidian p-2.5 font-mono text-[10.5px] text-cyan-200">
+                {JSON.stringify(selected.raw_data, null, 2)}
+              </pre>
+            </details>
           )}
         </div>
       )}

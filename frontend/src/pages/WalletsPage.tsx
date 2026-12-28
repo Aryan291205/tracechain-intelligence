@@ -8,7 +8,8 @@ import { NoticeBox, PageHeader, ProvenanceBadge, StatusBadge, TruncAddr } from '
 export function WalletsPage() {
   const qc = useQueryClient();
   const [address, setAddress] = useState('');
-  const [network, setNetwork] = useState('tron');
+  const [network, setNetwork] = useState('ethereum');
+  const [caseId, setCaseId] = useState<string>('');
   const [preferLive, setPreferLive] = useState(true);
   const [valResult, setValResult] = useState<any>(null);
   const [analysis, setAnalysis] = useState<any>(null);
@@ -18,6 +19,23 @@ export function WalletsPage() {
     queryKey: ['wallets-list'],
     queryFn: async () => (await api.get('/wallets')).data,
   });
+
+  const { data: casesData } = useQuery({
+    queryKey: ['cases-wallet-link'],
+    queryFn: async () => (await api.get('/cases')).data,
+  });
+
+  const handleAddressChange = (val: string) => {
+    setAddress(val);
+    const trimmed = val.trim();
+    if (/^0x[a-fA-F0-9]{40}$/.test(trimmed) && !['ethereum', 'sepolia', 'polygon', 'bsc'].includes(network)) {
+      setNetwork('ethereum');
+    } else if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(trimmed) && network !== 'tron') {
+      setNetwork('tron');
+    } else if (/^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/i.test(trimmed) && network !== 'bitcoin') {
+      setNetwork('bitcoin');
+    }
+  };
 
   const { data: modelReport } = useQuery({
     queryKey: ['ai-model-report'],
@@ -39,6 +57,7 @@ export function WalletsPage() {
         await api.post('/wallets/analyze', {
           address: opts?.addr ?? address,
           network: opts?.net ?? network,
+          case_id: caseId ? Number(caseId) : undefined,
           prefer_live: opts?.live ?? preferLive,
         })
       ).data,
@@ -61,21 +80,21 @@ export function WalletsPage() {
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 
       <div className="panel-card space-y-3 p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-xs text-slate-400">Wallet Address</label>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <label className="mb-1 block text-xs text-slate-400">Wallet Address (auto-detects network)</label>
             <input
               className="input-dark font-mono text-xs"
-              placeholder="0x... (EVM) | T... (TRON) | bc1.../1... (BTC) | Solana pubkey"
+              placeholder="0x... (EVM) | T... (TRON) | bc1.../1... (BTC) | Solana"
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => handleAddressChange(e.target.value)}
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Blockchain Network</label>
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs text-slate-400">Network</label>
             <select className="input-dark text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
-              <option value="sepolia">Ethereum Sepolia (Testnet)</option>
-              <option value="ethereum">Ethereum Mainnet</option>
+              <option value="sepolia">Sepolia (Testnet)</option>
+              <option value="ethereum">Ethereum</option>
               <option value="tron">TRON</option>
               <option value="bitcoin">Bitcoin</option>
               <option value="polygon">Polygon</option>
@@ -83,18 +102,27 @@ export function WalletsPage() {
               <option value="solana">Solana</option>
             </select>
           </div>
-          <div className="flex items-end">
-            <label className="flex cursor-pointer items-center gap-2 pb-2 text-xs text-slate-300">
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-xs text-slate-400">Link to Case (optional)</label>
+            <select className="input-dark text-xs" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
+              <option value="">No case selected</option>
+              {(casesData?.cases || []).map((c: any) => (
+                <option key={c.id} value={c.id}>{c.case_reference} — {c.title.slice(0, 24)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end md:col-span-1">
+            <label className="flex cursor-pointer items-center gap-1.5 pb-2.5 text-xs text-slate-300">
               <input type="checkbox" checked={preferLive} onChange={(e) => setPreferLive(e.target.checked)} />
-              Query Live API
+              Live
             </label>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 md:col-span-2">
             <button className="btn-secondary text-xs" onClick={() => validateMut.mutate()} disabled={!address.trim()}>
               Validate
             </button>
             <button className="btn-primary text-xs" onClick={() => analyzeMut.mutate(undefined)} disabled={!address.trim() || analyzeMut.isPending}>
-              <Play className="h-3.5 w-3.5" /> {analyzeMut.isPending ? 'Analyzing...' : 'Analyze'}
+              <Play className="h-3.5 w-3.5" /> {analyzeMut.isPending ? 'Checking...' : 'Analyze'}
             </button>
           </div>
         </div>
@@ -140,31 +168,59 @@ export function WalletsPage() {
           </NoticeBox>
 
           {/* Profile summary */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <div className="panel-card p-3">
-              <div className="text-[11px] text-slate-400">Provenance</div>
-              <div className="mt-1"><ProvenanceBadge value={analysis.wallet.data_provenance} /></div>
-            </div>
-            <div className="panel-card p-3">
-              <div className="text-[11px] text-slate-400">Observed Incoming*</div>
-              <div className="mt-1 font-mono text-base font-bold text-emerald-400">{analysis.wallet.total_incoming}</div>
-              <div className="text-[10px] text-slate-500">{analysis.wallet.incoming_tx_count} tx(s)</div>
-            </div>
-            <div className="panel-card p-3">
-              <div className="text-[11px] text-slate-400">Observed Outgoing*</div>
-              <div className="mt-1 font-mono text-base font-bold text-amber-400">{analysis.wallet.total_outgoing}</div>
-              <div className="text-[10px] text-slate-500">{analysis.wallet.outgoing_tx_count} tx(s)</div>
-            </div>
-            <div className="panel-card p-3">
-              <div className="text-[11px] text-slate-400">Counterparties</div>
-              <div className="mt-1 font-mono text-base font-bold text-white">{analysis.wallet.unique_counterparties}</div>
-            </div>
-            <div className="panel-card p-3">
-              <div className="text-[11px] text-slate-400">Nearest VASP Status</div>
-              <div className="mt-1"><StatusBadge status={analysis.attribution.overall_status} /></div>
-              <div className="mt-0.5 truncate text-[10px] text-slate-400">{analysis.attribution.nearest_vasp || 'None matched'}</div>
-            </div>
-          </div>
+          {(() => {
+            const addrLower = (analysis.wallet.address || '').toLowerCase();
+            const byAsset: Record<string, { inVal: number; outVal: number }> = {};
+            for (const tx of analysis.transactions || []) {
+              const sym = tx.asset_symbol || 'TOKEN';
+              if (!byAsset[sym]) byAsset[sym] = { inVal: 0, outVal: 0 };
+              if ((tx.to_address || '').toLowerCase() === addrLower) byAsset[sym].inVal += Number(tx.amount || 0);
+              if ((tx.from_address || '').toLowerCase() === addrLower) byAsset[sym].outVal += Number(tx.amount || 0);
+            }
+            const assetEntries = Object.entries(byAsset).slice(0, 4);
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                  <div className="panel-card p-3">
+                    <div className="text-[11px] text-slate-400">Source</div>
+                    <div className="mt-1"><ProvenanceBadge value={analysis.wallet.data_provenance} /></div>
+                  </div>
+                  <div className="panel-card p-3">
+                    <div className="text-[11px] text-slate-400">Incoming Transfers</div>
+                    <div className="mt-1 font-mono text-base font-bold text-emerald-400">{analysis.wallet.incoming_tx_count}</div>
+                    <div className="text-[10px] text-slate-500">Observed count</div>
+                  </div>
+                  <div className="panel-card p-3">
+                    <div className="text-[11px] text-slate-400">Outgoing Transfers</div>
+                    <div className="mt-1 font-mono text-base font-bold text-amber-400">{analysis.wallet.outgoing_tx_count}</div>
+                    <div className="text-[10px] text-slate-500">Observed count</div>
+                  </div>
+                  <div className="panel-card p-3">
+                    <div className="text-[11px] text-slate-400">Counterparties</div>
+                    <div className="mt-1 font-mono text-base font-bold text-white">{analysis.wallet.unique_counterparties}</div>
+                  </div>
+                  <div className="panel-card p-3">
+                    <div className="text-[11px] text-slate-400">Nearest VASP Status</div>
+                    <div className="mt-1"><StatusBadge status={analysis.attribution.overall_status} /></div>
+                    <div className="mt-0.5 truncate text-[10px] text-slate-400">{analysis.attribution.nearest_vasp || 'None matched'}</div>
+                  </div>
+                </div>
+                {assetEntries.length > 0 && (
+                  <div className="panel-card flex flex-wrap gap-3 px-4 py-2.5 text-xs">
+                    <span className="font-medium text-slate-400">By Asset:</span>
+                    {assetEntries.map(([sym, v]) => (
+                      <span key={sym} className="inline-flex items-center gap-1.5 rounded bg-obsidian/70 px-2.5 py-1 font-mono text-[11px]">
+                        <span className="font-semibold text-cyan-300">{sym}</span>
+                        <span className="text-emerald-400">+{v.inVal.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                        <span className="text-slate-600">/</span>
+                        <span className="text-amber-400">-{v.outVal.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
           <p className="text-[11px] text-slate-500">* {analysis.wallet.note}</p>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

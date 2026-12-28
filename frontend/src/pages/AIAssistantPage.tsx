@@ -16,7 +16,14 @@ export function AIAssistantPage() {
   const [caseId, setCaseId] = useState<string>('');
   const [mode, setMode] = useState<string>('qa');
   const [showPromptIdx, setShowPromptIdx] = useState<number | null>(null);
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<any[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('tc_ai_history');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [err, setErr] = useState('');
 
   const { data: modesData } = useQuery({
@@ -38,7 +45,11 @@ export function AIAssistantPage() {
     mutationFn: async (q: string) =>
       (await api.post('/ai/assistant', { question: q, case_id: caseId ? Number(caseId) : undefined, mode, include_prompt_preview: true })).data,
     onSuccess: (res) => {
-      setHistory((prev) => [res, ...prev]);
+      setHistory((prev) => {
+        const next = [res, ...prev].slice(0, 20);
+        try { sessionStorage.setItem('tc_ai_history', JSON.stringify(next)); } catch {}
+        return next;
+      });
       setQuestion('');
       setErr('');
     },
@@ -59,7 +70,7 @@ export function AIAssistantPage() {
           <div className="panel-card space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
               <select className="input-dark w-72 text-xs" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
-                <option value="">Global Policy Scope Only (No Case Selected)</option>
+                <option value="">General Policy Lookup (No Case)</option>
                 {(casesData?.cases || []).map((c: any) => (
                   <option key={c.id} value={c.id}>
                     {c.case_reference} — {c.title.slice(0, 40)}
@@ -111,6 +122,18 @@ export function AIAssistantPage() {
                   {qp}
                 </button>
               ))}
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistory([]);
+                    try { sessionStorage.removeItem('tc_ai_history'); } catch {}
+                  }}
+                  className="ml-auto text-[11px] text-slate-400 hover:text-slate-200"
+                >
+                  Clear History
+                </button>
+              )}
             </div>
           </div>
 

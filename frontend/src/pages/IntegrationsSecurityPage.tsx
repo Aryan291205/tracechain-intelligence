@@ -7,7 +7,7 @@ import { NoticeBox, PageHeader, StatusBadge } from '../components/Badges';
 export function IntegrationsPage() {
   const qc = useQueryClient();
   const [caseId, setCaseId] = useState('');
-  const [intermediary, setIntermediary] = useState('Telegram / Messaging Intermediary (Demo)');
+  const [intermediary, setIntermediary] = useState('Messaging / Online Intermediary');
   const [summary, setSummary] = useState('Request review of suspected unlawful crypto-investment solicitation channel under Section 79(3)(b) IT Act, 2000.');
   const [hookAddr, setHookAddr] = useState('0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045');
   const [hookNet, setHookNet] = useState('ethereum');
@@ -22,10 +22,11 @@ export function IntegrationsPage() {
   const syncMut = useMutation({
     mutationFn: async () => (await api.post('/integrations/ncrp/sync')).data,
     onSuccess: (r) => {
-      setMsg(`Simulated NCRP sync completed: ${r.external_reference} (${r.mode})`);
+      setErr('');
+      setMsg(`Complaint sync completed: ${r.external_reference}`);
       qc.invalidateQueries({ queryKey: ['int-history'] });
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
 
   const draftMut = useMutation({
@@ -144,15 +145,25 @@ export function IntegrationsPage() {
           </button>
         </div>
         {hookResult?.ticket?.tracechain_response && (
-          <pre className="overflow-x-auto rounded bg-obsidian p-3 font-mono text-[11px] text-emerald-300">
-            {JSON.stringify(hookResult.ticket.tracechain_response, null, 2)}
-          </pre>
+          <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-obsidian/70 p-3 text-xs">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div><span className="text-slate-500">Ticket:</span> <span className="font-mono text-cyan-300">{hookResult.sahyog_ticket_id || hookResult.ticket?.sahyog_ticket_id}</span></div>
+              <div><span className="text-slate-500">Nearest VASP:</span> <span className="font-medium text-emerald-300">{hookResult.ticket.tracechain_response.nearest_vasp?.vasp_name || 'None matched'}</span></div>
+              <div><span className="text-slate-500">Status:</span> <span className="text-slate-200">{hookResult.ticket.tracechain_response.attribution_status || 'Completed'}</span></div>
+            </div>
+            <details>
+              <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Raw Response</summary>
+              <pre className="mt-2 overflow-x-auto rounded bg-obsidian p-2.5 font-mono text-[10.5px] text-emerald-300">
+                {JSON.stringify(hookResult.ticket.tracechain_response, null, 2)}
+              </pre>
+            </details>
+          </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="panel-card space-y-3 p-4 text-xs">
-          <div className="text-sm font-semibold text-white">Prepare SAHYOG Draft Notice Package (Human Review Required)</div>
+          <div className="text-sm font-semibold text-white">Prepare SAHYOG Draft Notice Package</div>
           <select className="input-dark text-xs" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
             <option value="">Select linked investigation case...</option>
             {(cases?.cases || []).map((c: any) => (
@@ -162,7 +173,7 @@ export function IntegrationsPage() {
           <input className="input-dark text-xs" value={intermediary} onChange={(e) => setIntermediary(e.target.value)} />
           <textarea className="input-dark h-20 text-xs" value={summary} onChange={(e) => setSummary(e.target.value)} />
           <button className="btn-primary text-xs" onClick={() => draftMut.mutate()} disabled={!caseId}>
-            Create Draft Package (Never Auto-Submits)
+            Create Draft Package (Requires Approval)
           </button>
         </div>
 

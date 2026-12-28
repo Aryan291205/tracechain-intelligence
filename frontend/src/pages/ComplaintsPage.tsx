@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileUp, Sparkles, XCircle } from 'lucide-react';
 import { api, formatError } from '../api';
@@ -13,6 +14,7 @@ export function ComplaintsPage() {
   const [text, setText] = useState(SAMPLE_TEXT);
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<any>(null);
+  const [confirmedCaseId, setConfirmedCaseId] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -20,10 +22,11 @@ export function ComplaintsPage() {
     mutationFn: async () => (await api.post('/complaints/extract-text', { text })).data,
     onSuccess: (d) => {
       setResult(d);
+      setConfirmedCaseId(null);
       setErr('');
-      setMsg('Extracted & cryptographically validated candidate entities. Review before confirming.');
+      setMsg('Extracted & validated wallet candidates. Review networks before confirming.');
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
 
   const uploadMut = useMutation({
@@ -35,11 +38,21 @@ export function ComplaintsPage() {
     },
     onSuccess: (d) => {
       setResult(d);
+      setConfirmedCaseId(null);
       setErr('');
       setMsg(`Uploaded & vaulted ${d.original_filename} (SHA-256: ${d.sha256_hash.slice(0, 16)}...)`);
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
+
+  const updateWalletNetwork = (idx: number, net: string) => {
+    setResult((prev: any) => {
+      if (!prev) return prev;
+      const wallets = [...(prev.extracted_data.wallets || [])];
+      wallets[idx] = { ...wallets[idx], network: net };
+      return { ...prev, extracted_data: { ...prev.extracted_data, wallets } };
+    });
+  };
 
   const confirmMut = useMutation({
     mutationFn: async () => {
@@ -59,10 +72,12 @@ export function ComplaintsPage() {
       ).data;
     },
     onSuccess: (d) => {
-      setMsg(`Confirmed! Created Investigation Case #${d.case_id} with ${d.attached_wallets.length} verified wallet(s).`);
+      setErr('');
+      setConfirmedCaseId(d.case_id);
+      setMsg(`Created Investigation Case #${d.case_id} with ${d.attached_wallets.length} verified wallet(s).`);
       qc.invalidateQueries({ queryKey: ['cases'] });
     },
-    onError: (e) => setErr(formatError(e)),
+    onError: (e) => { setMsg(''); setErr(formatError(e)); },
   });
 
   return (
@@ -73,7 +88,23 @@ export function ComplaintsPage() {
         subtitle="Upload a complaint document or paste text to automatically identify wallet addresses and references."
       />
 
-      {msg && <NoticeBox tone="green">{msg}</NoticeBox>}
+      {msg && (
+        <NoticeBox tone="green">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{msg}</span>
+            {confirmedCaseId && (
+              <div className="flex gap-2">
+                <Link to="/investigations?tab=cases" className="rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/30">
+                  Open Cases
+                </Link>
+                <Link to="/tracing?tab=wallets" className="rounded bg-cyan-500/20 px-2.5 py-1 text-[11px] font-semibold text-cyan-100 hover:bg-cyan-500/30">
+                  Trace Wallet
+                </Link>
+              </div>
+            )}
+          </div>
+        </NoticeBox>
+      )}
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -168,7 +199,22 @@ export function ComplaintsPage() {
                           ) : (
                             <XCircle className="h-3.5 w-3.5 text-rose-400" />
                           )}
-                          <span className="font-mono text-[10px] uppercase text-cyan-300">{w.network}</span>
+                          {w.valid ? (
+                            <select
+                              className="rounded border border-borderline bg-obsidian px-1.5 py-0.5 font-mono text-[10px] uppercase text-cyan-300"
+                              value={w.network}
+                              onChange={(e) => updateWalletNetwork(i, e.target.value)}
+                            >
+                              <option value="ethereum">ETH</option>
+                              <option value="sepolia">SEPOLIA</option>
+                              <option value="polygon">POLYGON</option>
+                              <option value="bsc">BSC</option>
+                              <option value="tron">TRON</option>
+                              <option value="bitcoin">BTC</option>
+                            </select>
+                          ) : (
+                            <span className="font-mono text-[10px] uppercase text-rose-300">{w.network}</span>
+                          )}
                           <TruncAddr addr={w.address} />
                         </div>
                         <span className={w.valid ? 'text-emerald-400' : 'text-rose-400'}>

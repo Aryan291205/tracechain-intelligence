@@ -100,6 +100,9 @@ export function EvidencePage() {
                 </td>
               </tr>
             ))}
+            {(data?.evidence || []).length === 0 && (
+              <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-500">No evidence files vaulted yet.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
