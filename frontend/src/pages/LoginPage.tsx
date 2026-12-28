@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  FileCheck2,
+  GitBranch,
+  KeyRound,
+  Lock,
+  Mail,
+  Scale,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { formatError } from '../api';
 import { NoticeBox } from '../components/Badges';
@@ -10,6 +19,24 @@ const QUICK_ACCOUNTS = [
   { label: 'Senior Officer', email: 'priya.sharma@i4c.gov.in.demo', pass: 'TraceChain@2026!' },
   { label: 'Investigator', email: 'arjun.mehta@i4c.gov.in.demo', pass: 'TraceChain@2026!' },
   { label: 'Administrator', email: 'admin@tracechain.local', pass: 'AdminTrace@2026!' },
+];
+
+const CAPABILITIES = [
+  {
+    icon: GitBranch,
+    title: 'Multi-Chain Fund Tracing',
+    desc: 'Ethereum, TRON, Bitcoin, Polygon, BNB & Solana.',
+  },
+  {
+    icon: Scale,
+    title: 'SAHYOG Notice Workflow',
+    desc: 'Structured disclosure drafts with officer approval.',
+  },
+  {
+    icon: FileCheck2,
+    title: 'Tamper-Evident Evidence',
+    desc: 'Signed case reports and complete audit history.',
+  },
 ];
 
 export function LoginPage() {
@@ -38,13 +65,13 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#080F1D] text-slate-100">
       {/* Slim Institutional Header */}
-      <header className="sticky top-0 z-30 border-b border-borderline/75 bg-[#081122]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="border-b border-slate-800/90 bg-[#0A1324]/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-4">
             <BrandLogo size="sm" subtitle="Asset Forensics" />
-            <div className="hidden h-7 w-px bg-borderline md:block" />
+            <div className="hidden h-7 w-px bg-slate-700/80 md:block" />
             <div className="hidden min-w-0 md:block">
               <div className="truncate font-display text-[14px] font-bold tracking-tight dept-gradient">
                 Cybercrime Investigation &amp; Asset Tracing Division
@@ -55,54 +82,138 @@ export function LoginPage() {
             </div>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-200">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Authorized Portal
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
-        {/* Clean Photo-First Split Portal */}
-        <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-          {/* Left: Unobstructed Photorealistic Cybercrime Command Center */}
-          <div className="relative min-h-[360px] overflow-hidden rounded-2xl border border-white/10 bg-[#070E1C] shadow-card lg:col-span-7 lg:min-h-[520px]">
-            <img
-              src="/images/cyber-command.jpg"
-              alt="National cybercrime investigation command center"
-              className="h-full w-full object-cover object-center"
-            />
-            {/* Minimal bottom gradient so photo shines cleanly */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060C18]/95 via-[#060C18]/25 to-transparent" />
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400 opacity-85" />
+      {/* Main Centered Split Layout */}
+      <main className="relative flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+        {/* Subtle technical grid — calm, restrained, authentic */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.18]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #1e2f4f 1px, transparent 1px), linear-gradient(to bottom, #1e2f4f 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
+            maskImage: 'radial-gradient(ellipse 75% 65% at 50% 45%, black 35%, transparent 100%)',
+          }}
+        />
 
-            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-              <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-amber-400/35 bg-[#081224]/80 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-amber-200 backdrop-blur">
-                  SAHYOG Integrated
-                </span>
-                <span className="rounded-full border border-cyan-400/35 bg-[#081224]/80 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-cyan-200 backdrop-blur">
-                  Multi-Chain Forensics
-                </span>
+        <div className="relative z-10 grid w-full max-w-5xl grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left Column: Clean Institutional Summary & Real Vector Trace Schematic */}
+          <div className="space-y-6 lg:col-span-7">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-2 rounded border border-slate-700/80 bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                Law Enforcement Investigation Workspace
               </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Cybercrime Intelligence Portal
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-[34px] sm:leading-[1.18]">
+                Cryptocurrency Fraud Investigation &amp; Attribution
               </h1>
-              <p className="mt-1.5 max-w-md text-sm text-slate-300">
-                Cryptocurrency tracing, exchange attribution, and SAHYOG notice workflows.
+              <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-400">
+                Analyze reported wallets, reconstruct transaction paths across networks, and manage officer-reviewed SAHYOG notice packages.
               </p>
+            </div>
+
+            {/* Clean Vector Investigation Workflow Card (looks like real software UI, zero AI art) */}
+            <div className="overflow-hidden rounded-xl border border-slate-700/75 bg-[#0C1629] shadow-lg">
+              <div className="flex items-center justify-between border-b border-slate-800 bg-[#0A1222] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+                  <span className="h-2 w-2 rounded-full bg-sky-400" />
+                  Sample Trace Flow
+                </div>
+                <span className="font-mono text-[10.5px] text-slate-400">ETH · TRC-20 · BTC</span>
+              </div>
+
+              <div className="p-4 sm:p-5">
+                <svg
+                  viewBox="0 0 540 96"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-auto w-full"
+                  role="img"
+                  aria-label="Investigation flow from reported wallet through intermediary to exchange deposit"
+                >
+                  {/* Connecting arrows */}
+                  <line x1="146" y1="48" x2="196" y2="48" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="4 3" />
+                  <polygon points="196,44 204,48 196,52" fill="#38BDF8" />
+                  <line x1="336" y1="48" x2="386" y2="48" stroke="#34D399" strokeWidth="1.5" strokeDasharray="4 3" />
+                  <polygon points="386,44 394,48 386,52" fill="#34D399" />
+
+                  {/* Node 1: Reported Wallet */}
+                  <rect x="4" y="16" width="142" height="64" rx="8" fill="#0F1C34" stroke="#334155" strokeWidth="1.2" />
+                  <rect x="4" y="16" width="142" height="3" rx="1.5" fill="#F59E0B" />
+                  <text x="16" y="38" fill="#94A3B8" fontSize="9.5" fontFamily="Inter, sans-serif" fontWeight="600">
+                    REPORTED WALLET
+                  </text>
+                  <text x="16" y="55" fill="#F1F5F9" fontSize="11.5" fontFamily="JetBrains Mono, monospace">
+                    0x8a3e...f91c
+                  </text>
+                  <text x="16" y="70" fill="#FBBF24" fontSize="9.5" fontFamily="Inter, sans-serif">
+                    From complaint
+                  </text>
+
+                  {/* Node 2: Intermediary */}
+                  <rect x="204" y="16" width="132" height="64" rx="8" fill="#0F1C34" stroke="#334155" strokeWidth="1.2" />
+                  <rect x="204" y="16" width="132" height="3" rx="1.5" fill="#38BDF8" />
+                  <text x="216" y="38" fill="#94A3B8" fontSize="9.5" fontFamily="Inter, sans-serif" fontWeight="600">
+                    INTERMEDIARY
+                  </text>
+                  <text x="216" y="55" fill="#F1F5F9" fontSize="11.5" fontFamily="JetBrains Mono, monospace">
+                    0x4c1b...b08a
+                  </text>
+                  <text x="216" y="70" fill="#38BDF8" fontSize="9.5" fontFamily="Inter, sans-serif">
+                    Multi-hop transfer
+                  </text>
+
+                  {/* Node 3: Exchange Endpoint */}
+                  <rect x="394" y="16" width="142" height="64" rx="8" fill="#0F1C34" stroke="#1E5D4E" strokeWidth="1.2" />
+                  <rect x="394" y="16" width="142" height="3" rx="1.5" fill="#10B981" />
+                  <text x="406" y="38" fill="#94A3B8" fontSize="9.5" fontFamily="Inter, sans-serif" fontWeight="600">
+                    EXCHANGE MATCH
+                  </text>
+                  <text x="406" y="55" fill="#F1F5F9" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
+                    VASP Endpoint
+                  </text>
+                  <text x="406" y="70" fill="#34D399" fontSize="9.5" fontFamily="Inter, sans-serif">
+                    Ready for notice draft
+                  </text>
+                </svg>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/90 pt-3 text-[11px] text-slate-400">
+                  <span>Evidence-backed attribution</span>
+                  <span className="text-slate-500">Officer approval required before notice dispatch</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Concise 3-item capability strip */}
+            <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
+              {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
+                <div key={title} className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+                    <Icon className="h-4 w-4 text-sky-400" />
+                    <span>{title}</span>
+                  </div>
+                  <p className="text-[11.5px] leading-relaxed text-slate-400">{desc}</p>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Right: Crisp, Minimal Sign-In Card */}
-          <div className="glass-panel flex flex-col justify-center p-6 sm:p-8 lg:col-span-5">
-            <div className="mx-auto w-full max-w-sm">
-              <div className="mb-6">
-                <h2 className="font-display text-2xl font-bold tracking-tight text-white">
+          {/* Right Column: Clean, Solid Officer Sign-In Card */}
+          <div className="lg:col-span-5">
+            <div className="rounded-xl border border-slate-700/80 bg-[#0D1628] p-6 shadow-2xl sm:p-7">
+              <div className="mb-5">
+                <h2 className="font-display text-xl font-bold tracking-tight text-white">
                   Officer Sign In
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Enter your official credentials to continue.
+                  Sign in with your assigned department credentials.
                 </p>
               </div>
 
@@ -110,7 +221,9 @@ export function LoginPage() {
                 {error && <NoticeBox tone="red">{error}</NoticeBox>}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">Official Email</label>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Official Email
+                  </label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
@@ -124,7 +237,9 @@ export function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-300">Password</label>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Password
+                  </label>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
@@ -139,9 +254,11 @@ export function LoginPage() {
 
                 {mfaNeeded && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-cyan-300">Verification Code</label>
+                    <label className="mb-1.5 block text-xs font-medium text-sky-300">
+                      Verification Code
+                    </label>
                     <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-400" />
+                      <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-400" />
                       <input
                         type="text"
                         className="input-dark pl-10 font-mono"
@@ -153,14 +270,18 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <button type="submit" disabled={busy} className="btn-primary mt-1 w-full py-2.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                >
                   <ShieldCheck className="h-4 w-4" />
                   <span>{busy ? 'Signing in...' : 'Sign In'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
 
-              <div className="mt-6 border-t border-borderline/80 pt-4">
+              <div className="mt-5 border-t border-slate-800 pt-4">
                 <div className="mb-2 text-[11px] font-medium text-slate-400">Role Profile</div>
                 <div className="grid grid-cols-3 gap-2">
                   {QUICK_ACCOUNTS.map((acc) => {
@@ -175,10 +296,10 @@ export function LoginPage() {
                           setMfaNeeded(false);
                           setError('');
                         }}
-                        className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
                           selected
-                            ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-100'
-                            : 'border-borderline/80 bg-[#081122]/80 text-slate-300 hover:border-cyan-400/35 hover:text-white'
+                            ? 'border-sky-500/60 bg-sky-500/15 text-sky-100'
+                            : 'border-slate-700/80 bg-[#081020] text-slate-300 hover:border-slate-500 hover:text-white'
                         }`}
                       >
                         {acc.label}
@@ -188,56 +309,21 @@ export function LoginPage() {
                 </div>
               </div>
 
-              <p className="mt-6 text-center text-[11px] text-slate-500">
-                Authorized personnel only. All activity is audited.
+              <p className="mt-5 text-center text-[11px] text-slate-500">
+                Authorized personnel only. All sessions are audited.
               </p>
             </div>
           </div>
-        </section>
-
-        {/* Clean 2-Card Visual Strip */}
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="group relative h-52 overflow-hidden rounded-2xl border border-white/10 bg-[#0A1324] shadow-card">
-            <img
-              src="/images/sahyog-network.jpg"
-              alt="SAHYOG portal inter-agency gateway"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060C18]/92 via-[#060C18]/35 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-amber-300">
-                Notice Workflow
-              </div>
-              <h3 className="mt-0.5 font-display text-lg font-bold text-white">
-                SAHYOG Portal Integration
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-300">
-                Officer-approved lawful notice preparation and response tracking.
-              </p>
-            </div>
-          </div>
-
-          <div className="group relative h-52 overflow-hidden rounded-2xl border border-white/10 bg-[#0A1324] shadow-card">
-            <img
-              src="/images/forensics-lab.jpg"
-              alt="Digital forensics workstation displaying network graphs"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060C18]/92 via-[#060C18]/35 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-cyan-300">
-                Case Intelligence
-              </div>
-              <h3 className="mt-0.5 font-display text-lg font-bold text-white">
-                Digital Forensics &amp; Attribution
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-300">
-                Trace fund flows and identify linked exchange endpoints with evidence.
-              </p>
-            </div>
-          </div>
-        </section>
+        </div>
       </main>
+
+      {/* Clean Slim Footer */}
+      <footer className="border-t border-slate-800/80 bg-[#08101E] py-3.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-[11px] text-slate-500 sm:px-6">
+          <span>TraceChain — Cybercrime Investigation &amp; Asset Tracing Division</span>
+          <span>For authorized law enforcement use only</span>
+        </div>
+      </footer>
     </div>
   );
 }
