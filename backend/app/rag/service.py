@@ -17,6 +17,7 @@ from app.models.entities import (
     Transaction,
     Wallet,
 )
+from app.rag.privacy_shield import PrivacyShield
 from app.rag.prompt_builder import DOCUMENT_MODES, build_dynamic_system_prompt
 
 # Prompt-injection defense patterns stripped from untrusted text BEFORE model invocation
@@ -243,25 +244,38 @@ async def run_investigation_assistant(
     elif prov == "ollama":
         attempts.append(("ollama", "", settings.LLM_MODEL))
 
+    # Cryptographic Zero-PII Privacy Shield: mask ALL sensitive entities BEFORE any external cloud LLM call!
+    shield = PrivacyShield()
+    shielded_context = shield.mask(context_text)
+    shielded_question = shield.mask(safe_q)
+    shielded_sys_prompt = shield.mask(sys_prompt)
+
     answer = None
     failures: List[str] = []
+    used_cloud_shield = False
     for p_name, p_key, p_model in attempts:
         try:
             if p_name == "gemini":
-                answer = await _call_gemini_key(p_key, p_model, sys_prompt, context_text, safe_q)
+                raw_ans = await _call_gemini_key(p_key, p_model, shielded_sys_prompt, shielded_context, shielded_question)
+                answer = shield.unmask(raw_ans)
+                used_cloud_shield = True
                 llm_used = f"gemini:{p_model}"
-                provider_note = "Generated via Google Gemini API using dynamic case-adaptive system prompt."
+                provider_note = "Generated via Google Gemini API behind HMAC-SHA256 Privacy Shield (zero raw PII transmitted)."
             elif p_name == "groq":
-                answer = await _call_groq_key(p_key, p_model, sys_prompt, context_text, safe_q)
+                raw_ans = await _call_groq_key(p_key, p_model, shielded_sys_prompt, shielded_context, shielded_question)
+                answer = shield.unmask(raw_ans)
+                used_cloud_shield = True
                 llm_used = f"groq:{p_model}"
                 provider_note = (
-                    "Generated via Groq Llama API (automatic failover from Gemini)."
-                    if failures else "Generated via Groq Llama API using dynamic case-adaptive system prompt."
+                    "Generated via Groq Llama API behind HMAC-SHA256 Privacy Shield (automatic failover from Gemini)."
+                    if failures else "Generated via Groq Llama API behind HMAC-SHA256 Privacy Shield (zero raw PII transmitted)."
                 )
             elif p_name == "openai":
-                answer = await _call_openai_compat(settings, sys_prompt, context_text, safe_q)
+                raw_ans = await _call_openai_compat(settings, shielded_sys_prompt, shielded_context, shielded_question)
+                answer = shield.unmask(raw_ans)
+                used_cloud_shield = True
                 llm_used = f"openai:{p_model}"
-                provider_note = "Generated via configured OpenAI-compatible LLM using dynamic case-adaptive system prompt."
+                provider_note = "Generated via configured OpenAI-compatible LLM behind HMAC-SHA256 Privacy Shield."
             elif p_name == "ollama":
                 answer = await _call_ollama(settings, sys_prompt, context_text, safe_q)
                 llm_used = f"ollama_private:{p_model}"
@@ -301,6 +315,12 @@ async def run_investigation_assistant(
         "playbook_matched": prompt_bundle["playbook_matched"],
         "role_applied": prompt_bundle["role_applied"],
         "system_prompt_preview": sys_prompt if include_prompt_preview else None,
+        "privacy_shield": shield.summary() if used_cloud_shield else {
+            "enabled": False,
+            "scheme": "Local-only execution (no outbound cloud LLM call)",
+            "total_entities_shielded": 0,
+            "counts_by_type": {},
+        },
         "case_id": case_id,
         "structured_fact_count": len(structured_facts),
         "referenced_tx_hashes": tx_refs,

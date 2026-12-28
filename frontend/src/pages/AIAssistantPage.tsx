@@ -140,6 +140,14 @@ export function AIAssistantPage() {
                   </div>
                 </div>
                 {item.provider_note && <div className="text-[11px] text-amber-300/90">{item.provider_note}</div>}
+                {item.privacy_shield?.enabled && (
+                  <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                    <strong>Privacy Shield Active ({item.privacy_shield.scheme}):</strong>{' '}
+                    Shielded <strong>{item.privacy_shield.total_entities_shielded}</strong> sensitive identifier(s) before cloud LLM call (
+                    {Object.entries(item.privacy_shield.counts_by_type || {}).map(([k, v]) => `${k}: ${v}`).join(', ') || 'none detected'}
+                    ) and re-hydrated locally.
+                  </div>
+                )}
                 {showPromptIdx === idx && item.system_prompt_preview && (
                   <pre className="max-h-52 overflow-auto rounded border border-cyan-500/30 bg-obsidian p-2.5 font-mono text-[10px] text-cyan-200">
                     {item.system_prompt_preview}

@@ -349,3 +349,28 @@ def test_dynamic_case_adaptive_prompt_composer(client):
     assert "IMMUTABLE SECURITY & FORENSIC RULES" in b1["system_prompt_preview"]
     assert "IMMUTABLE SECURITY & FORENSIC RULES" in b2["system_prompt_preview"]
 
+
+def test_privacy_shield_zero_pii_mask_and_rehydrate():
+    from app.rag.privacy_shield import PrivacyShield
+
+    shield = PrivacyShield()
+    raw = (
+        "Case TRC-2026-INV001 (Ref NCRP-2026-8812): Victim phone +91 9876543210, "
+        "email victim@example.com, Aadhaar 2345 6789 0123, PAN ABCDE1234F sent USDT "
+        "to TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t and 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed "
+        "in tx 0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef."
+    )
+    masked = shield.mask(raw)
+    # ZERO raw sensitive identifiers may remain in outbound cloud LLM prompt!
+    for secret in [
+        "TRC-2026-INV001", "NCRP-2026-8812", "9876543210", "victim@example.com",
+        "2345 6789 0123", "ABCDE1234F", "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+        "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+    ]:
+        assert secret not in masked, f"LEAKED {secret} into outbound LLM payload!"
+
+    # Simulate cloud LLM reasoning over pseudonyms -> re-hydrate locally!
+    assert shield.unmask(masked) == raw
+    assert shield.summary()["total_entities_shielded"] >= 9
+
