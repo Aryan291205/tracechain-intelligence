@@ -7,6 +7,7 @@ Combines:
   4. Document / Perspective Mode (Q&A, executive summary, VASP disclosure draft, SAHYOG notice draft,
      alternative hypotheses, or next-steps forensic plan)
 """
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 IMMUTABLE_SECURITY_CORE = (
@@ -115,7 +116,7 @@ def build_dynamic_system_prompt(
     playbook = _select_playbook(fraud_category)
 
     # Dynamic situational context derived strictly from verified DB metadata
-    situational_lines = []
+    situational_lines = [f"Current Report Date (UTC): {datetime.now(timezone.utc).strftime('%Y-%m-%d')} (use this date, never invent old dates)"]
     if case_reference:
         situational_lines.append(f"Active Case: {case_reference} | Category: {fraud_category or 'Unclassified'}")
     if networks_present:

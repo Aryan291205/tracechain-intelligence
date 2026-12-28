@@ -218,7 +218,7 @@ def confirm_extraction(
             title=body.case_title or f"{body.fraud_category or comp.extracted_data.get('fraud_category', 'Crypto Fraud')} Investigation",
             description=comp.raw_text[:1000],
             fraud_category=body.fraud_category or comp.extracted_data.get("fraud_category"),
-            estimated_loss_display=body.estimated_loss_display or (comp.extracted_data.get("amounts_mentioned", [None])[0]),
+            estimated_loss_display=body.estimated_loss_display or ((comp.extracted_data.get("amounts_mentioned") or [None])[0]),
             status="UNDER_INVESTIGATION",
             priority="HIGH",
             data_provenance="INVESTIGATOR_VERIFIED",

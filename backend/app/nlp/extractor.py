@@ -15,7 +15,7 @@ BTC_B58_CAND = re.compile(r"\b[13][1-9A-HJ-NP-Za-km-z]{25,34}\b")
 HEX64_TX_CAND = re.compile(r"\b[a-fA-F0-9]{64}\b")
 AMOUNT_RE = re.compile(
     r"(?:₹|Rs\.?|INR|USD|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakh|lakhs|crore|cr|k|million))?"
-    r"|[\d,]+(?:\.\d+)?\s*(?:USDT|USDC|ETH|TRX|BTC|BNB|POL|MATIC|INR|Rs\.?|lakh|lakhs|crore)",
+    r"|[\d,]+(?:\.\d+)?\s*(?:USDT|USDC|SepoliaETH|ETH|TRX|BTC|BNB|POL|MATIC|INR|Rs\.?|lakh|lakhs|crore)",
     re.IGNORECASE,
 )
 REF_RE = re.compile(r"\b(?:NCRP|ACK|FIR|CMP|REF)[-/:\s]*([A-Z0-9-]{6,24})\b", re.IGNORECASE)
@@ -144,7 +144,7 @@ def extract_complaint_intelligence(text: str, pages: List[Dict[str, Any]] | None
         for h in other_txs
     ]
 
-    # Networks & assets mentioned
+    # Networks & assets mentioned (use word-boundary matching so 'sepolia' never matches 'pol'!)
     networks_mentioned = []
     for net, kws in [
         ("sepolia", ["sepolia", "sepoliaeth", "testnet"]),
@@ -154,8 +154,14 @@ def extract_complaint_intelligence(text: str, pages: List[Dict[str, Any]] | None
         ("bsc", ["bnb", "bsc", "bep-20", "bep20", "binance smart chain"]),
         ("polygon", ["polygon", "matic", "pol"]),
     ]:
-        if any(k in lower for k in kws) or any(w["network"] == net and w["valid"] for w in validated_wallets):
+        kw_hit = any(re.search(rf"\b{re.escape(k)}\b", lower) for k in kws)
+        if kw_hit or any(w["network"] == net and w["valid"] for w in validated_wallets):
             networks_mentioned.append(net)
+    # If Sepolia is explicitly mentioned without mainnet keyword, prioritize sepolia on extracted EVM wallets
+    if "sepolia" in networks_mentioned:
+        for w in validated_wallets:
+            if w["network"] == "ethereum":
+                w["network"] = "sepolia"
 
     assets = [a for a in ("USDT", "USDC", "ETH", "TRX", "BTC", "BNB", "POL") if a.lower() in lower]
     amounts = list(dict.fromkeys(m.strip() for m in AMOUNT_RE.findall(text)))[:10]

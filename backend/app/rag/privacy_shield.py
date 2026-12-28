@@ -83,10 +83,13 @@ class PrivacyShield:
         return masked
 
     def unmask(self, llm_output: str) -> str:
-        """Restores original values strictly inside the authorized backend response."""
+        """Restores original values strictly inside the authorized backend response (handles bracketed & bare tokens)."""
         restored = llm_output or ""
         for token, real_val in self.token_to_real.items():
             restored = restored.replace(token, real_val)
+            bare = token.strip("[]")
+            if bare and bare in restored:
+                restored = restored.replace(bare, real_val)
         return restored
 
     def summary(self) -> Dict[str, object]:
