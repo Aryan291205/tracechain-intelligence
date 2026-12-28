@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     SECRET_KEY: str = "dev-only-insecure-change-me-use-64-hex-chars-in-production-0001"
     API_V1_PREFIX: str = "/api/v1"
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:80"
+    CORS_ORIGINS: str = "http://localhost:5180,http://127.0.0.1:5180,http://localhost:5173,http://127.0.0.1:5173,http://localhost:80"
     DEMO_MODE: bool = True
     ENABLE_LIVE_BLOCKCHAIN_APIS: bool = True
 

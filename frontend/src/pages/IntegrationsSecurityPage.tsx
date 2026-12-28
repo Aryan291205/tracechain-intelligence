@@ -78,11 +78,11 @@ export function IntegrationsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Government Portal & Blockchain API Integrations"
-        subtitle="Strict architectural boundaries: SAHYOG is scoped to Section 79(3)(b) IT Act notice workflows — never a general complaint DB."
+        title="Integrations"
+        subtitle="Manage external portal connections, notice drafts, and wallet submission workflows."
         actions={
           <button className="btn-secondary text-xs" onClick={() => syncMut.mutate()}>
-            <RefreshCw className="h-3.5 w-3.5" /> Simulate NCRP Sync (Demo)
+            <RefreshCw className="h-3.5 w-3.5" /> Sync Complaints
           </button>
         }
       />
@@ -108,23 +108,22 @@ export function IntegrationsPage() {
       <div className="panel-card space-y-3 border-cyan-500/30 p-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-sm font-semibold text-white">Live Bidirectional SAHYOG Webhook (PS 26182 Automated Pipeline)</div>
+            <div className="text-sm font-semibold text-white">Submit Reported Wallet for Automated Tracing</div>
             <p className="text-[11px] text-slate-400">
-              Dispatches a real HMAC-SHA256 signed HTTP webhook from the standalone SAHYOG Sandbox (<code>:8100</code>) → TRACECHAIN (<code>:8000</code>) → fetches live blockchain txs → attributes nearest VASP → posts signed callback back to SAHYOG.
+              Automatically analyzes a reported wallet, identifies the nearest exchange, and returns an investigation summary.
             </p>
           </div>
-          <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">HMAC-SHA256</span>
         </div>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
           <input className="input-dark font-mono text-xs md:col-span-3" value={hookAddr} onChange={(e) => setHookAddr(e.target.value)} placeholder="Suspect wallet address..." />
           <select className="input-dark text-xs" value={hookNet} onChange={(e) => setHookNet(e.target.value)}>
-            <option value="ethereum">Ethereum (Live Etherscan V2)</option>
-            <option value="polygon">Polygon (Live Etherscan V2)</option>
-            <option value="tron">TRON (Live TronGrid)</option>
-            <option value="bitcoin">Bitcoin (Live Mempool)</option>
+            <option value="ethereum">Ethereum</option>
+            <option value="polygon">Polygon</option>
+            <option value="tron">TRON</option>
+            <option value="bitcoin">Bitcoin</option>
           </select>
           <button className="btn-primary text-xs" onClick={() => inboundMut.mutate()} disabled={inboundMut.isPending}>
-            {inboundMut.isPending ? 'Running HTTP Roundtrip...' : 'Trigger SAHYOG Webhook'}
+            {inboundMut.isPending ? 'Processing...' : 'Run Auto-Trace'}
           </button>
         </div>
         {hookResult?.ticket?.tracechain_response && (
@@ -215,11 +214,11 @@ export function SecurityAuditPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Security, Audit Ledger & System Health"
-        subtitle="Append-only Ed25519-signed SHA-256 hash-chained audit trail verifying every sensitive operation."
+        title="Security & Audit Log"
+        subtitle="Review activity records, verify log integrity, and protect sensitive documents."
         actions={
           <button className="btn-primary text-xs" onClick={() => verifyMut.mutate()}>
-            <ShieldCheck className="h-3.5 w-3.5" /> Verify Entire Audit Chain
+            <ShieldCheck className="h-3.5 w-3.5" /> Verify Log Integrity
           </button>
         }
       />
@@ -241,35 +240,30 @@ export function SecurityAuditPage() {
       )}
 
       {pubKeys && (
-        <div className="panel-card space-y-3 border-cyan-500/30 p-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-white">Asymmetric Keys &amp; Hybrid Encryption (X25519 + HKDF-SHA256 + AES-256-GCM + Ed25519)</span>
-            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-emerald-300">Key source: {pubKeys.key_source}</span>
-          </div>
+        <div className="panel-card space-y-3 p-4 text-xs">
+          <div className="text-sm font-semibold text-white">Secure Document Encryption &amp; Verification</div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="rounded bg-obsidian/70 p-2.5">
-              <div className="text-slate-400">Ed25519 Signing Public Key • SHA-256 FP: <span className="font-mono text-emerald-400">{pubKeys.signing_keypair.sha256_fingerprint}</span></div>
-              <div className="mt-1 break-all font-mono text-[10px] text-cyan-300">{pubKeys.signing_keypair.public_key_hex}</div>
+              <div className="text-slate-400">Signing Key ID: <span className="font-mono text-emerald-400">{pubKeys.signing_keypair.sha256_fingerprint}</span></div>
             </div>
             <div className="rounded bg-obsidian/70 p-2.5">
-              <div className="text-slate-400">X25519 Encryption Public Key • SHA-256 FP: <span className="font-mono text-emerald-400">{pubKeys.encryption_keypair.sha256_fingerprint}</span></div>
-              <div className="mt-1 break-all font-mono text-[10px] text-cyan-300">{pubKeys.encryption_keypair.public_key_hex}</div>
+              <div className="text-slate-400">Encryption Key ID: <span className="font-mono text-emerald-400">{pubKeys.encryption_keypair.sha256_fingerprint}</span></div>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <input className="input-dark flex-1 text-xs" value={cryptoInput} onChange={(e) => setCryptoInput(e.target.value)} />
-            <button className="btn-primary text-xs" onClick={() => encryptMut.mutate()}>Encrypt (Public Key)</button>
-            <button className="btn-secondary text-xs" onClick={() => decryptMut.mutate()} disabled={!envelope}>Decrypt (Private Key)</button>
+            <button className="btn-primary text-xs" onClick={() => encryptMut.mutate()}>Encrypt</button>
+            <button className="btn-secondary text-xs" onClick={() => decryptMut.mutate()} disabled={!envelope}>Decrypt</button>
           </div>
           {cryptoErr && <NoticeBox tone="red">{cryptoErr}</NoticeBox>}
           {envelope && (
-            <pre className="max-h-36 overflow-auto rounded bg-obsidian p-2.5 font-mono text-[10px] text-amber-200">
+            <pre className="max-h-32 overflow-auto rounded bg-obsidian p-2.5 font-mono text-[10px] text-amber-200">
               {JSON.stringify(envelope, null, 2)}
             </pre>
           )}
           {decrypted && (
             <NoticeBox tone="green">
-              <strong>Decrypted &amp; Verified ({decrypted.signature_status} | SHA-256 Verified):</strong> {decrypted.plaintext}
+              <strong>Verified &amp; Decrypted:</strong> {decrypted.plaintext}
             </NoticeBox>
           )}
         </div>

@@ -23,38 +23,33 @@ import { Badge } from './Badges';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: Activity },
-  { to: '/cases', label: 'Investigations', icon: FolderKanban },
-  { to: '/complaints', label: 'Complaint Intake', icon: FileText },
-  { to: '/wallets', label: 'Wallet Analysis', icon: Wallet },
-  { to: '/transactions', label: 'Tx Explorer', icon: Search },
-  { to: '/graph', label: 'Fund Flow Graph', icon: Network },
-  { to: '/vasp', label: 'VASP Intelligence', icon: Shield },
+  { to: '/cases', label: 'Cases', icon: FolderKanban },
+  { to: '/complaints', label: 'Complaints', icon: FileText },
+  { to: '/wallets', label: 'Wallets', icon: Wallet },
+  { to: '/transactions', label: 'Transactions', icon: Search },
+  { to: '/graph', label: 'Fund Flow', icon: Network },
+  { to: '/vasp', label: 'Exchanges', icon: Shield },
   { to: '/cross-chain', label: 'Cross-Chain', icon: GitBranch },
-  { to: '/correlations', label: 'Cross-Complaint', icon: Link2 },
-  { to: '/assistant', label: 'AI Assistant (RAG)', icon: Bot },
+  { to: '/correlations', label: 'Related Cases', icon: Link2 },
+  { to: '/assistant', label: 'Assistant', icon: Bot },
   { to: '/evidence', label: 'Evidence Vault', icon: Lock },
   { to: '/reports', label: 'Reports', icon: FileText },
-  { to: '/integrations', label: 'Gov Integrations', icon: Server },
-  { to: '/security', label: 'Security & Audit', icon: ShieldAlert },
+  { to: '/integrations', label: 'Integrations', icon: Server },
+  { to: '/security', label: 'Security & Log', icon: ShieldAlert },
 ];
 
 export function Layout() {
-  const { user, demoMode, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-obsidian text-slate-100">
-      {/* Mobile overlay */}
       {open && (
-        <div
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
-          onClick={() => setOpen(false)}
-        />
+        <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} />
       )}
 
-      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-borderline bg-panel transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-56 flex-col border-r border-borderline bg-panel transition-transform lg:static lg:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -106,7 +101,6 @@ export function Layout() {
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-borderline bg-panel/90 px-4 backdrop-blur">
           <div className="flex items-center gap-3">
@@ -114,12 +108,11 @@ export function Layout() {
               <Menu className="h-5 w-5" />
             </button>
             <span className="hidden text-xs font-medium text-slate-400 sm:inline">
-              MHA / I4C Cybercrime Forensics Platform • PS 26182 &amp; PS 26183
+              Cybercrime Investigation &amp; Asset Tracing Platform
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {demoMode && <Badge label="DEMO MODE ACTIVE" tone="amber" />}
-            <Badge label={user?.role_label || 'USER'} tone="cyan" />
+            <Badge label={user?.role_label || 'Officer'} tone="cyan" />
           </div>
         </header>
 

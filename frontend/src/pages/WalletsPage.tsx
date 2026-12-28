@@ -53,29 +53,9 @@ export function WalletsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Multi-Chain Wallet Intelligence & ML Analysis"
-        subtitle="Validate addresses cryptographically, retrieve live transactions, attribute nearest VASPs, and score with trained XGBoost + exact TreeSHAP."
+        title="Wallet Analysis"
+        subtitle="Check wallet history, identify linked exchanges, and review risk indicators."
       />
-
-      {modelReport?.available && (
-        <div className="panel-card flex flex-wrap items-center justify-between gap-2 border-emerald-500/30 px-4 py-2.5 text-xs">
-          <div className="text-emerald-300">
-            <strong>Live Ensemble Active:</strong> XGBoost + PyTorch Residual MLP + TreeSHAP • Kaggle Ethereum (9,841 wallets):{' '}
-            <strong>ROC-AUC {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.roc_auc ?? modelReport.ethereum?.live_model?.metrics?.roc_auc}</strong> |{' '}
-            <strong>PR-AUC {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.pr_auc ?? modelReport.ethereum?.live_model?.metrics?.pr_auc}</strong> |{' '}
-            <strong>Prec {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.precision ?? modelReport.ethereum?.live_model?.metrics?.precision}</strong>
-          </div>
-          {modelReport.elliptic_plus_plus_trained?.elliptic_pp_actors ? (
-            <div className="text-slate-400">
-              BTC Elliptic++ Live Actor XGB (disjoint test): <strong>ROC-AUC {modelReport.elliptic_plus_plus_trained.elliptic_pp_actors.live_btc_xgb?.metrics?.roc_auc}</strong> • TX Ensemble (XGB+GNN): <strong>F1 {modelReport.elliptic_plus_plus_trained.elliptic_pp_transactions?.ensemble?.metrics?.f1}</strong>
-            </div>
-          ) : modelReport.bitcoin_elliptic?.metrics && (
-            <div className="text-slate-400">
-              Elliptic BTC (203k graph): XGB <strong>PR-AUC {modelReport.bitcoin_elliptic.metrics.pr_auc}</strong>
-            </div>
-          )}
-        </div>
-      )}
 
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 
@@ -191,16 +171,13 @@ export function WalletsPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-white">
                   <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  Explainable Anomaly Indicators (ML)
+                  Risk Priority Score
                 </div>
                 <StatusBadge status={analysis.ml_assessment.risk_tier} />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-white">{analysis.ml_assessment.anomaly_score}</span>
-                <span className="text-xs text-slate-400">/ 100 analyst priority index</span>
-                <span className="ml-auto font-mono text-[10px] text-slate-500">
-                  {analysis.ml_assessment.model_name} v{analysis.ml_assessment.model_version}
-                </span>
+                <span className="text-xs text-slate-400">/ 100</span>
               </div>
               <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
@@ -209,11 +186,13 @@ export function WalletsPage() {
                     <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                     <YAxis type="category" dataKey="label" width={145} tick={{ fill: '#cbd5e1', fontSize: 10 }} />
                     <Tooltip contentStyle={{ background: '#0d1526', border: '1px solid #1e2d4a', fontSize: 11 }} />
-                    <Bar dataKey="deviation_z" fill="#f59e0b" name="Z-Score vs Baseline" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="deviation_z" fill="#f59e0b" name="Factor Weight" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <NoticeBox tone="amber">{analysis.ml_assessment.limitations}</NoticeBox>
+              <p className="text-[11px] text-slate-400">
+                Use this score to prioritize officer review. Always verify transaction context before taking action.
+              </p>
             </div>
 
             {/* VASP Attribution evidence */}

@@ -69,8 +69,8 @@ export function CasesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Investigation Cases"
-        subtitle="ABAC-protected cybercrime case workspaces. Officers only see assigned cases."
+        title="Cases"
+        subtitle="Manage your assigned investigations, linked wallets, notes, and reports."
         actions={
           <button className="btn-primary text-xs" onClick={() => setShowCreate((v) => !v)}>
             <FolderPlus className="h-3.5 w-3.5" /> New Case

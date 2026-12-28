@@ -48,8 +48,8 @@ export function AIAssistantPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="AI Investigation Assistant & ABAC-Scoped RAG"
-        subtitle="Answers strictly cite authorized database records and policy documents. Prompt-injection defenses active."
+        title="Investigation Assistant"
+        subtitle="Ask questions about your active case, draft requests, or explore alternative hypotheses."
       />
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 
@@ -126,28 +126,13 @@ export function AIAssistantPage() {
                   <span className="font-semibold text-white">Q: {item.question}</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {item.mode_label && <span className="rounded bg-cyan-500/15 px-2 py-0.5 text-[10px] text-cyan-300">{item.mode_label}</span>}
-                    {item.playbook_matched && <span className="rounded bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-300">{item.playbook_matched}</span>}
-                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{item.engine}</span>
-                    {item.system_prompt_preview && (
-                      <button
-                        type="button"
-                        onClick={() => setShowPromptIdx(showPromptIdx === idx ? null : idx)}
-                        className="rounded border border-borderline px-2 py-0.5 text-[10px] text-slate-300 hover:border-cyan-500/50"
-                      >
-                        {showPromptIdx === idx ? 'Hide Prompt' : 'Inspect Prompt'}
-                      </button>
+                    {item.privacy_shield?.enabled && (
+                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                        {item.privacy_shield.total_entities_shielded} identifiers protected
+                      </span>
                     )}
                   </div>
                 </div>
-                {item.provider_note && <div className="text-[11px] text-amber-300/90">{item.provider_note}</div>}
-                {item.privacy_shield?.enabled && (
-                  <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
-                    <strong>Privacy Shield Active ({item.privacy_shield.scheme}):</strong>{' '}
-                    Shielded <strong>{item.privacy_shield.total_entities_shielded}</strong> sensitive identifier(s) before cloud LLM call (
-                    {Object.entries(item.privacy_shield.counts_by_type || {}).map(([k, v]) => `${k}: ${v}`).join(', ') || 'none detected'}
-                    ) and re-hydrated locally.
-                  </div>
-                )}
                 {showPromptIdx === idx && item.system_prompt_preview && (
                   <pre className="max-h-52 overflow-auto rounded border border-cyan-500/30 bg-obsidian p-2.5 font-mono text-[10px] text-cyan-200">
                     {item.system_prompt_preview}

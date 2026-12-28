@@ -13,11 +13,11 @@ class UserRole(str, Enum):
 
 
 ROLE_LABELS = {
-    UserRole.SYSTEM_ADMIN: "System Administrator",
-    UserRole.SENIOR_INVESTIGATOR: "Senior Investigator",
+    UserRole.SYSTEM_ADMIN: "Administrator",
+    UserRole.SENIOR_INVESTIGATOR: "Senior Officer",
     UserRole.INVESTIGATOR: "Investigator",
-    UserRole.FORENSIC_ANALYST: "Forensic Analyst",
-    UserRole.AUDITOR: "Read-Only Auditor",
+    UserRole.FORENSIC_ANALYST: "Investigator",
+    UserRole.AUDITOR: "Senior Officer",
 }
 
 ROLE_PERMISSIONS = {

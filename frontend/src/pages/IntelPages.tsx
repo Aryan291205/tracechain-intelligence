@@ -17,11 +17,11 @@ export function VaspPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="VASP & Exchange Attribution Intelligence"
-        subtitle="Evidence-backed registry separating verified sources from heuristic inferences (PS 26182 & PS 26183)."
+        title="Exchanges & Services"
+        subtitle="Known exchange and service addresses linked to wallets in your investigations."
       />
       <NoticeBox tone="cyan">
-        <strong>Crucial Legal Distinction:</strong> Identifying an exchange deposit or hot wallet does NOT reveal the real-world customer identity or imply the exchange committed fraud. Account KYC requires lawful disclosure through authorized agency channels.
+        Matching an exchange wallet identifies the service provider — customer identity requires a formal lawful request.
       </NoticeBox>
 
       <div className="panel-card overflow-x-auto p-4">
@@ -94,8 +94,8 @@ export function CrossChainPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Cross-Chain Bridge Intelligence"
-        subtitle="Protocol-specific correlation across blockchains distinguishing CONFIRMED, PROBABLE, and UNRESOLVED movements."
+        title="Cross-Chain Activity"
+        subtitle="Track potential movement of funds across different blockchain networks."
       />
       {data && <NoticeBox tone="amber">{data.methodology_note}</NoticeBox>}
       <div className="grid grid-cols-3 gap-3">
@@ -163,17 +163,17 @@ export function CorrelationsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Cross-Complaint Relationship Discovery"
-        subtitle="Detects shared wallets, intermediaries, and transaction hashes across cases with strict ABAC redaction."
+        title="Related Cases"
+        subtitle="Discover shared wallets or transactions connecting separate investigations."
         actions={
           <button className="btn-primary text-xs" onClick={() => scanMut.mutate()} disabled={scanMut.isPending}>
-            <RefreshCw className="h-3.5 w-3.5" /> Re-scan Linkages
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh Links
           </button>
         }
       />
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
       <NoticeBox tone="cyan">
-        Confidentiality preserved: unassigned target case titles appear redacted (<code>[RESTRICTED]</code>). Analysts must review links before acting — cases are never merged automatically.
+        Unassigned case details stay hidden until access is granted. Review suggested links before taking action.
       </NoticeBox>
       <div className="space-y-3">
         {(data?.correlations || []).map((l: any) => (

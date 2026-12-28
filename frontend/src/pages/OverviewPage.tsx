@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../api';
-import { NoticeBox, PageHeader, ProvenanceBadge, StatusBadge } from '../components/Badges';
+import { NoticeBox, PageHeader, StatusBadge } from '../components/Badges';
 
 const COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e'];
 
@@ -24,37 +24,34 @@ export function OverviewPage() {
     queryFn: async () => (await api.get('/dashboard/overview')).data,
   });
 
-  if (isLoading) return <div className="p-8 text-sm text-slate-400">Loading intelligence overview...</div>;
-  if (error || !data) return <NoticeBox tone="red">Failed to load dashboard metrics from backend API.</NoticeBox>;
+  if (isLoading) return <div className="p-8 text-sm text-slate-400">Loading overview...</div>;
+  if (error || !data) return <NoticeBox tone="red">Unable to load dashboard data.</NoticeBox>;
 
   const k = data.kpis;
   const kpiCards = [
-    { label: 'Total Cases', value: k.total_cases, sub: `${k.active_cases} active` },
-    { label: 'Wallets Analyzed', value: k.wallets_analyzed, sub: `${k.high_priority_wallets} high priority` },
-    { label: 'Transactions Indexed', value: k.transactions_analyzed, sub: 'ETH / TRON / BTC' },
-    { label: 'VASP Attributions', value: k.vasp_attributions, sub: 'Evidence-backed' },
-    { label: 'Cross-Complaint Links', value: k.cross_complaint_links, sub: `${k.cross_chain_correlations} cross-chain` },
-    { label: 'Evidence Vault', value: k.evidence_items, sub: `${k.reports_generated} PDF reports` },
+    { label: 'Active Cases', value: k.active_cases, sub: `${k.total_cases} total` },
+    { label: 'Wallets', value: k.wallets_analyzed, sub: `${k.high_priority_wallets} high risk` },
+    { label: 'Transactions', value: k.transactions_analyzed, sub: 'Tracked transfers' },
+    { label: 'Exchanges Found', value: k.vasp_attributions, sub: 'Matched leads' },
+    { label: 'Related Cases', value: k.cross_complaint_links, sub: `${k.cross_chain_correlations} cross-chain` },
+    { label: 'Evidence Files', value: k.evidence_items, sub: `${k.reports_generated} reports` },
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Investigation Intelligence Overview"
-        subtitle="Real-time metrics synthesized from persisted blockchain records, case files, and cryptographic evidence."
+        title="Overview"
+        subtitle="Summary of active investigations, traced wallets, and exchange matches."
         actions={
           <div className="flex items-center gap-2">
             <StatusBadge status={k.audit_chain_status} />
             <Link to="/complaints" className="btn-primary text-xs">
-              + Intake Complaint
+              + New Complaint
             </Link>
           </div>
         }
       />
 
-      {data.demo_mode && <NoticeBox tone="amber">{data.provenance_banner}</NoticeBox>}
-
-      {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {kpiCards.map((c) => (
           <div key={c.label} className="panel-card p-3.5">
@@ -65,10 +62,9 @@ export function OverviewPage() {
         ))}
       </div>
 
-      {/* Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="panel-card p-4 lg:col-span-2">
-          <div className="mb-3 text-sm font-semibold text-white">Transaction Activity Timeline</div>
+          <div className="mb-3 text-sm font-semibold text-white">Transaction Activity</div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.charts.transaction_timeline}>
@@ -83,18 +79,11 @@ export function OverviewPage() {
         </div>
 
         <div className="panel-card p-4">
-          <div className="mb-3 text-sm font-semibold text-white">Blockchain Network Share</div>
+          <div className="mb-3 text-sm font-semibold text-white">Networks</div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
-                  data={data.charts.network_distribution}
-                  dataKey="count"
-                  nameKey="name"
-                  innerRadius={48}
-                  outerRadius={76}
-                  paddingAngle={4}
-                >
+                <Pie data={data.charts.network_distribution} dataKey="count" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={4}>
                   {data.charts.network_distribution.map((_: any, i: number) => (
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
                   ))}
@@ -114,27 +103,17 @@ export function OverviewPage() {
         </div>
       </div>
 
-      {/* Bottom Tables */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="panel-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Recent Investigation Cases</span>
-            <Link to="/cases" className="text-xs text-cyan-400 hover:underline">
-              View all
-            </Link>
+            <span className="text-sm font-semibold text-white">Recent Cases</span>
+            <Link to="/cases" className="text-xs text-cyan-400 hover:underline">View all</Link>
           </div>
           <div className="space-y-2">
             {data.recent_cases.map((c: any) => (
-              <Link
-                key={c.id}
-                to="/cases"
-                className="flex items-center justify-between gap-2 rounded-md border border-borderline/70 bg-obsidian/50 p-2.5 hover:border-cyan-500/40"
-              >
+              <Link key={c.id} to="/cases" className="flex items-center justify-between gap-2 rounded-md border border-borderline/70 bg-obsidian/50 p-2.5 hover:border-cyan-500/40">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-cyan-400">{c.case_reference}</span>
-                    <ProvenanceBadge value={c.data_provenance} />
-                  </div>
+                  <span className="font-mono text-xs text-cyan-400">{c.case_reference}</span>
                   <div className="mt-0.5 truncate text-xs text-slate-200">{c.title}</div>
                 </div>
                 <StatusBadge status={c.status} />
@@ -145,25 +124,17 @@ export function OverviewPage() {
 
         <div className="panel-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Recent Signed Audit Events</span>
-            <Link to="/security" className="text-xs text-cyan-400 hover:underline">
-              Verify chain
-            </Link>
+            <span className="text-sm font-semibold text-white">Recent Activity</span>
+            <Link to="/security" className="text-xs text-cyan-400 hover:underline">Audit log</Link>
           </div>
           <div className="space-y-1.5">
             {data.recent_activity.map((a: any) => (
-              <div
-                key={a.sequence}
-                className="flex items-center justify-between gap-2 rounded border border-borderline/60 bg-obsidian/50 px-2.5 py-1.5 text-xs"
-              >
+              <div key={a.sequence} className="flex items-center justify-between gap-2 rounded border border-borderline/60 bg-obsidian/50 px-2.5 py-1.5 text-xs">
                 <div className="min-w-0">
-                  <span className="mr-2 font-mono text-[10px] text-slate-500">#{a.sequence}</span>
-                  <span className="font-medium text-slate-200">{a.action}</span>
+                  <span className="font-medium text-slate-200">{a.action.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase())}</span>
                   <div className="truncate text-[11px] text-slate-500">{a.actor_email}</div>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                  {new Date(a.created_at).toLocaleTimeString()}
-                </span>
+                <span className="shrink-0 font-mono text-[10px] text-slate-500">{new Date(a.created_at).toLocaleTimeString()}</span>
               </div>
             ))}
           </div>

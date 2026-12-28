@@ -162,8 +162,8 @@ export function GraphPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Interactive Fund-Flow Graph (Cytoscape.js)"
-        subtitle="BFS/DFS traversal, Dijkstra shortest paths to VASPs, Louvain communities, PageRank, and cross-chain bridge edges."
+        title="Fund Flow Graph"
+        subtitle="Trace how funds move between wallets, exchanges, and bridges."
       />
 
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
@@ -203,10 +203,10 @@ export function GraphPage() {
         </div>
         <div className="flex items-end gap-1.5">
           <button className="btn-secondary text-xs" onClick={() => runTrace()} disabled={busy || crawling}>
-            <Play className="h-3.5 w-3.5" /> {busy ? '...' : 'Trace DB'}
+            <Play className="h-3.5 w-3.5" /> {busy ? '...' : 'Trace'}
           </button>
           <button className="btn-primary text-xs" onClick={runLiveCrawl} disabled={crawling || busy}>
-            {crawling ? 'Crawling...' : 'Live Crawl'}
+            {crawling ? 'Tracing...' : 'Live Trace'}
           </button>
         </div>
       </div>

@@ -17,8 +17,8 @@ export function TransactionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Normalized Multi-Chain Transaction Explorer"
-        subtitle="Unified transaction records preserving native raw payloads, block provenance, and retrieval source."
+        title="Transactions"
+        subtitle="Search and inspect recorded cryptocurrency transfers across supported networks."
       />
 
       <div className="flex flex-wrap gap-3">

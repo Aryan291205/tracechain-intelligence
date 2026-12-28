@@ -17,43 +17,69 @@ export function Badge({
     slate: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
   };
   return (
-    <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium tracking-wide ${map[tone]}`}>
+    <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium ${map[tone]}`}>
       {label}
     </span>
   );
 }
 
+const PRETTY_LABELS: Record<string, string> = {
+  LIVE_BLOCKCHAIN: 'Live',
+  INVESTIGATOR_VERIFIED: 'Verified',
+  PUBLIC_INTELLIGENCE: 'Public Record',
+  DEMO_DATA: 'Sample Record',
+  HIGH_REVIEW_PRIORITY: 'High Risk',
+  ELEVATED: 'Moderate Risk',
+  LOW: 'Low Risk',
+  STRONGLY_SUPPORTED: 'Strong Match',
+  VERIFIED: 'Verified',
+  PROBABLE: 'Likely Match',
+  UNKNOWN: 'Unmatched',
+  UNDER_INVESTIGATION: 'Active',
+  PENDING_REVIEW: 'In Review',
+  PENDING_APPROVAL: 'Awaiting Approval',
+  EXTRACTED_PENDING_CONFIRMATION: 'Needs Review',
+  INTEGRITY_VERIFIED: 'Verified',
+  'INTEGRITY VERIFIED': 'Verified',
+  'SIGNATURE VALID': 'Valid',
+  'AUDIT CHAIN VALID': 'Verified',
+  'INTEGRITY CHECK FAILED': 'Mismatch',
+  'LIVE HTTP SANDBOX': 'Test Gateway',
+  'DEMO MODE': 'Simulated',
+  'CONFIGURATION REQUIRED': 'Not Connected',
+  CALLBACK_SENT: 'Response Sent',
+  DISPATCHED_SANDBOX: 'Dispatched',
+  DISPATCHED_LIVE: 'Dispatched',
+  APPROVED_SIMULATED: 'Approved',
+  SYNCED_DEMO: 'Synced',
+  PROVIDER_UNAVAILABLE: 'Unavailable',
+  INVALID_ADDRESS: 'Invalid Address',
+};
+
 export function ProvenanceBadge({ value }: { value?: string }) {
   const v = (value || '').toUpperCase();
-  if (v === 'LIVE_BLOCKCHAIN') return <Badge label="LIVE BLOCKCHAIN" tone="green" />;
-  if (v === 'INVESTIGATOR_VERIFIED') return <Badge label="VERIFIED INPUT" tone="cyan" />;
-  if (v === 'PUBLIC_INTELLIGENCE') return <Badge label="PUBLIC INTEL" tone="purple" />;
-  return <Badge label="DEMO DATA" tone="amber" />;
+  if (v === 'LIVE_BLOCKCHAIN') return <Badge label="Live" tone="green" />;
+  if (v === 'INVESTIGATOR_VERIFIED') return <Badge label="Verified" tone="cyan" />;
+  if (v === 'PUBLIC_INTELLIGENCE') return <Badge label="Public Record" tone="purple" />;
+  return <Badge label="Sample" tone="slate" />;
 }
 
 export function StatusBadge({ status }: { status?: string }) {
   const s = (status || '').toUpperCase();
-  if (
-    ['VERIFIED', 'INTEGRITY VERIFIED', 'SIGNATURE VALID', 'AUDIT CHAIN VALID', 'CONFIRMED', 'COMPLETED', 'CONNECTED', 'APPROVED_SIMULATED'].includes(s)
-  ) {
-    return <Badge label={s.replace(/_/g, ' ')} tone="green" />;
+  const label = PRETTY_LABELS[s] || s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) || 'Unknown';
+  if (['VERIFIED', 'INTEGRITY VERIFIED', 'SIGNATURE VALID', 'AUDIT CHAIN VALID', 'CONFIRMED', 'COMPLETED', 'CONNECTED', 'APPROVED_SIMULATED'].includes(s)) {
+    return <Badge label={label} tone="green" />;
   }
-  if (
-    ['STRONGLY_SUPPORTED', 'UNDER_INVESTIGATION', 'ACTIVE', 'OK', 'SYNCED_DEMO', 'LIVE HTTP SANDBOX', 'CALLBACK_SENT', 'DISPATCHED_SANDBOX', 'DISPATCHED_LIVE'].includes(s)
-  ) {
-    return <Badge label={s.replace(/_/g, ' ')} tone="cyan" />;
+  if (['STRONGLY_SUPPORTED', 'UNDER_INVESTIGATION', 'ACTIVE', 'OK', 'SYNCED_DEMO', 'LIVE HTTP SANDBOX', 'CALLBACK_SENT', 'DISPATCHED_SANDBOX', 'DISPATCHED_LIVE'].includes(s)) {
+    return <Badge label={label} tone="cyan" />;
   }
-  if (
-    ['PROBABLE', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'DEMO MODE', 'ELEVATED', 'HIGH', 'DRAFT', 'EXTRACTED_PENDING_CONFIRMATION', 'CONFIGURATION REQUIRED'].includes(s)
-  ) {
-    return <Badge label={s.replace(/_/g, ' ')} tone="amber" />;
+  if (['PROBABLE', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'DEMO MODE', 'ELEVATED', 'HIGH', 'DRAFT', 'EXTRACTED_PENDING_CONFIRMATION', 'CONFIGURATION REQUIRED'].includes(s)) {
+    return <Badge label={label} tone="amber" />;
   }
-  if (
-    ['CRITICAL', 'HIGH_REVIEW_PRIORITY', 'INTEGRITY CHECK FAILED', 'SIGNATURE INVALID', 'FAILED', 'DISMISSED', 'PROVIDER_UNAVAILABLE', 'INVALID_ADDRESS'].includes(s)
-  ) {
-    return <Badge label={s.replace(/_/g, ' ')} tone="red" />;
+  if (['CRITICAL', 'HIGH_REVIEW_PRIORITY', 'INTEGRITY CHECK FAILED', 'SIGNATURE INVALID', 'FAILED', 'DISMISSED', 'PROVIDER_UNAVAILABLE', 'INVALID_ADDRESS'].includes(s)) {
+    return <Badge label={label} tone="red" />;
   }
-  return <Badge label={s.replace(/_/g, ' ') || 'UNKNOWN'} tone="slate" />;
+  return <Badge label={label} tone="slate" />;
 }
 
 export function TruncAddr({ addr, chars = 8 }: { addr?: string | null; chars?: number }) {

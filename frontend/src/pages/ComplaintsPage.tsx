@@ -68,8 +68,8 @@ export function ComplaintsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Complaint Intelligence & Document Extraction"
-        subtitle="Regex candidate detection + cryptographic chain-specific checksum validation (no LLM address validation)."
+        title="Complaint Intake"
+        subtitle="Upload a complaint document or paste text to automatically identify wallet addresses and references."
       />
 
       {msg && <NoticeBox tone="green">{msg}</NoticeBox>}
@@ -95,9 +95,9 @@ export function ComplaintsPage() {
           </div>
 
           <div className="border-t border-borderline pt-4">
-            <div className="mb-1 text-sm font-semibold text-white">Or Upload Document (PDF / DOCX / TXT / Image)</div>
+            <div className="mb-1 text-sm font-semibold text-white">Or Upload Document</div>
             <p className="mb-2 text-[11px] text-slate-400">
-              Validated via extension allowlist, size limit (15 MB), and magic-byte inspection. Stored AES-256-GCM encrypted.
+              Supports PDF, DOCX, TXT, or images up to 15 MB.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <input

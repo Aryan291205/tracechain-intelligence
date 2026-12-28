@@ -11,9 +11,9 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ro
 
 Start-Sleep -Seconds 2
 
-Write-Host "3/3 Starting TRACECHAIN INTELLIGENCE Frontend (Vite on :5173)..." -ForegroundColor Cyan
+Write-Host "3/3 Starting TRACECHAIN INTELLIGENCE Frontend (Vite on :5180)..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$root\frontend'; npm run dev"
 
 Write-Host "`nSAHYOG Sandbox API: http://127.0.0.1:8100/docs" -ForegroundColor Yellow
 Write-Host "TRACECHAIN API Docs: http://localhost:8000/docs" -ForegroundColor Green
-Write-Host "TRACECHAIN UI:       http://localhost:5173" -ForegroundColor Green
+Write-Host "TRACECHAIN UI:       http://localhost:5180" -ForegroundColor Green

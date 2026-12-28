@@ -27,8 +27,8 @@ export function EvidencePage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Cryptographic Digital Evidence Vault"
-        subtitle="SHA-256 integrity hashing, AES-256-GCM authenticated encryption at rest, Ed25519 manifest signatures, and Merkle batch root."
+        title="Evidence Vault"
+        subtitle="Securely stored case records with tamper detection and integrity verification."
       />
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
       {verifyResult && (
@@ -116,8 +116,8 @@ export function ReportsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Forensic Investigation Reports (PDF)"
-        subtitle="Generated strictly from live database records with ReportLab, SHA-256 digests, Ed25519 signatures, and limitations."
+        title="Reports"
+        subtitle="Generate and download formal investigation reports from case records."
       />
       {msg && <NoticeBox tone="green">{msg}</NoticeBox>}
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
