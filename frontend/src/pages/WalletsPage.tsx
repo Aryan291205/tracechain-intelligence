@@ -65,12 +65,13 @@ export function WalletsPage() {
             <strong>PR-AUC {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.pr_auc ?? modelReport.ethereum?.live_model?.metrics?.pr_auc}</strong> |{' '}
             <strong>Prec {modelReport.neural_networks?.ethereum_mlp?.ensemble_with_xgboost?.metrics?.precision ?? modelReport.ethereum?.live_model?.metrics?.precision}</strong>
           </div>
-          {modelReport.bitcoin_elliptic?.metrics && (
+          {modelReport.elliptic_plus_plus_trained?.elliptic_pp_actors ? (
+            <div className="text-slate-400">
+              BTC Elliptic++ Live Actor XGB (disjoint test): <strong>ROC-AUC {modelReport.elliptic_plus_plus_trained.elliptic_pp_actors.live_btc_xgb?.metrics?.roc_auc}</strong> • TX Ensemble (XGB+GNN): <strong>F1 {modelReport.elliptic_plus_plus_trained.elliptic_pp_transactions?.ensemble?.metrics?.f1}</strong>
+            </div>
+          ) : modelReport.bitcoin_elliptic?.metrics && (
             <div className="text-slate-400">
               Elliptic BTC (203k graph): XGB <strong>PR-AUC {modelReport.bitcoin_elliptic.metrics.pr_auc}</strong>
-              {modelReport.neural_networks?.bitcoin_graphsage_gnn && (
-                <> • GraphSAGE GNN val PR-AUC <strong>{modelReport.neural_networks.bitcoin_graphsage_gnn.metrics?.best_val_pr_auc}</strong></>
-              )}
             </div>
           )}
         </div>

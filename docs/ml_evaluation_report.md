@@ -33,8 +33,30 @@ Top TreeSHAP features (`eth_live_xgb.json`): `Total ERC20 tnxs` (3.73), `Time Di
 
 > **Honest Research Finding (Elliptic Timestep 43 Shift):** The GraphSAGE GNN achieves **`0.9529` validation PR-AUC** on timesteps `31–34`, then experiences classic darknet-market distribution shift after timestep 43 (well-documented in Elliptic literature). Engineered-feature XGBoost stays stronger out-of-distribution (`PR-AUC 0.8001`), while adding the GNN boosts ensemble recall (`0.7119 → 0.7230`).
 
-## 4. Elliptic++ Status
-Files extracted inside `data/datasets/EllipticPlusPlus-main/` were **Git LFS pointer stubs (0 KB)**, not CSV binaries. Download the full CSVs from the official Google Drive folder referenced in `EllipticPlusPlus-main/README.md` (`https://drive.google.com/drive/folders/1MRPXz79Lu_JGLlJ21MDfML44dKN9R08l?usp=sharing`) to additionally train Bitcoin Actor/Wallet models.
+## 4. Elliptic++ Full Dataset Results (`train_elliptic_pp.py`, **2.1 GB real Google Drive data**)
+
+### A. Elliptic++ Transactions (`182` features = +17 new BTC domain features, `203,769` nodes × `234,355` edges)
+*Strict chronological split: train `1–30`, val `31–34` (early stop + blend/threshold tuning), untouched test `35–49`:*
+
+| Model | ROC-AUC | PR-AUC | F1 | Precision | Recall |
+|---|---|---|---|---|---|
+| **XGBoost (182 features)** (`elliptic_pp_tx_xgb.json`) | **0.9085** | 0.7711 | 0.7569 | 0.8239 | 0.6999 |
+| **PyTorch 2-Layer GraphSAGE GNN** (`elliptic_pp_tx_gnn.pt`) | **0.8943** *(+0.0043 vs v1)* | 0.3788 *(val: 0.9462)* | 0.5218 | — | — |
+| **Val-Tuned Ensemble (`0.85 XGB + 0.15 GNN`)** | **0.9079** | **0.7739** *(+0.0028)* | **0.7763** *(+0.0194)* | **0.8496** *(+0.0257)* | **0.7147** *(+0.0148)* |
+
+> Adding GraphSAGE GNN to XGBoost improved **PR-AUC, F1, Precision, AND Recall simultaneously** on Elliptic++ Transactions!
+
+### B. Elliptic++ Actors / Real Bitcoin Wallets (`1,268,260` rows, `367,472` labeled, `28,601` illicit)
+*Strict zero-leakage protocol: **block-height proxy columns dropped**, chronological split (`1–30 / 31–34 / 35–49`), and **7,460 overlapping test addresses REMOVED** (`n=114,345` completely unseen future wallets, `8,519` illicit = `7.45%` base rate):*
+
+| Model | Features | ROC-AUC | PR-AUC | F1 | Precision | Recall |
+|---|---|---|---|---|---|---|
+| **Full Actor XGBoost** (`elliptic_pp_actors_full_xgb.json`) | 51 non-leakage | **0.8691** | **0.4652** *(>6× random)* | **0.4666** | 0.4030 | 0.5538 |
+| **Live BTC Actor XGBoost** (`btc_live_xgb.json`) *(active live!)* | 17 Mempool-live | **0.8164** | **0.2687** *(>3.6× random)* | **0.3470** | 0.3476 | 0.3464 |
+| **Live BTC Residual MLP** (`btc_live_mlp.pt`) *(not deployed)* | 17 Mempool-live | 0.6545 | 0.1421 | 0.2210 | — | — |
+| **Live BTC Blend (`0.65 XGB + 0.35 MLP`)** *(not deployed)* | 17 Mempool-live | 0.7934 | 0.2131 | 0.1971 | — | — |
+
+> **Disciplined Model Selection:** Because the tabular MLP underperformed XGBoost on heavy-tailed UTXO wallet features (`0.6545` vs `0.8164` ROC-AUC), TRACECHAIN **deploys `btc_live_xgb.json` + exact TreeSHAP directly** for live Bitcoin wallets instead of forcing a weaker blend.
 
 ## 5. Responsible AI Notice
 - Supervised scores prioritize wallets/transactions for **human analyst review only** — never proof of criminal intent or legal guilt.

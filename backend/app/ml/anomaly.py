@@ -25,8 +25,10 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 MODELS_DIR = ROOT_DIR / "data" / "models"
 ETH_LIVE_MODEL_PATH = MODELS_DIR / "eth_live_xgb.json"
 ETH_LIVE_MLP_PATH = MODELS_DIR / "eth_live_mlp.pt"
+BTC_LIVE_MODEL_PATH = MODELS_DIR / "btc_live_xgb.json"
 REPORT_PATH = MODELS_DIR / "training_report.json"
 NEURAL_REPORT_PATH = MODELS_DIR / "neural_training_report.json"
+ELLIPTIC_PP_REPORT_PATH = MODELS_DIR / "elliptic_pp_report.json"
 
 MODEL_NAME_IF = "IsolationForest"
 MODEL_VERSION_IF = "1.0.0-baseline"
@@ -43,7 +45,30 @@ FEATURE_LABELS = {
 }
 
 _XGB_CACHE: Dict[str, Any] = {"loaded": False, "booster": None, "features": None, "threshold": 0.47, "metrics": None}
+_BTC_XGB_CACHE: Dict[str, Any] = {"loaded": False, "booster": None, "features": None, "threshold": 0.5, "metrics": None}
 _MLP_CACHE: Dict[str, Any] = {"loaded": False, "model": None, "meta": None}
+
+
+def _load_btc_xgb_live():
+    if _BTC_XGB_CACHE["loaded"]:
+        return _BTC_XGB_CACHE
+    _BTC_XGB_CACHE["loaded"] = True
+    try:
+        if BTC_LIVE_MODEL_PATH.exists() and ELLIPTIC_PP_REPORT_PATH.exists():
+            import xgboost as xgb
+            booster = xgb.Booster()
+            booster.load_model(str(BTC_LIVE_MODEL_PATH))
+            rep = json.loads(ELLIPTIC_PP_REPORT_PATH.read_text(encoding="utf-8"))
+            meta = ((rep.get("elliptic_pp_actors") or {}).get("live_btc_xgb")) or {}
+            _BTC_XGB_CACHE.update({
+                "booster": booster,
+                "features": meta.get("features", []),
+                "threshold": float(meta.get("threshold", 0.5)),
+                "metrics": meta.get("metrics", {}),
+            })
+    except Exception:
+        _BTC_XGB_CACHE["booster"] = None
+    return _BTC_XGB_CACHE
 
 
 def _load_mlp_live():
@@ -113,8 +138,39 @@ def get_training_report() -> Dict[str, Any]:
     data = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
     if NEURAL_REPORT_PATH.exists():
         data["neural_networks"] = json.loads(NEURAL_REPORT_PATH.read_text(encoding="utf-8"))
+    if ELLIPTIC_PP_REPORT_PATH.exists():
+        data["elliptic_plus_plus_trained"] = json.loads(ELLIPTIC_PP_REPORT_PATH.read_text(encoding="utf-8"))
     data["available"] = True
     return data
+
+
+def _extract_live_btc_vector(txs: List[Transaction], addr: str) -> Dict[str, float]:
+    """Computes exact Elliptic++ Actor features computable LIVE from Mempool.space UTXO transfers."""
+    sent_txs = [t for t in txs if t.from_address == addr]
+    recv_txs = [t for t in txs if t.to_address == addr]
+    all_vals = [float(t.amount or 0.0) for t in txs]
+    sent_vals = [float(t.amount or 0.0) for t in sent_txs]
+    recv_vals = [float(t.amount or 0.0) for t in recv_txs]
+    fees = [float(t.fee or 0.0) for t in txs if t.fee is not None]
+    return {
+        "num_txs_as_sender": float(len(sent_txs)),
+        "num_txs_as receiver": float(len(recv_txs)),
+        "total_txs": float(len(txs)),
+        "btc_transacted_total": round(sum(all_vals), 8),
+        "btc_transacted_min": round(min(all_vals), 8) if all_vals else 0.0,
+        "btc_transacted_max": round(max(all_vals), 8) if all_vals else 0.0,
+        "btc_transacted_mean": round(float(np.mean(all_vals)), 8) if all_vals else 0.0,
+        "btc_sent_total": round(sum(sent_vals), 8),
+        "btc_sent_min": round(min(sent_vals), 8) if sent_vals else 0.0,
+        "btc_sent_max": round(max(sent_vals), 8) if sent_vals else 0.0,
+        "btc_sent_mean": round(float(np.mean(sent_vals)), 8) if sent_vals else 0.0,
+        "btc_received_total": round(sum(recv_vals), 8),
+        "btc_received_min": round(min(recv_vals), 8) if recv_vals else 0.0,
+        "btc_received_max": round(max(recv_vals), 8) if recv_vals else 0.0,
+        "btc_received_mean": round(float(np.mean(recv_vals)), 8) if recv_vals else 0.0,
+        "fees_total": round(sum(fees), 8),
+        "fees_mean": round(float(np.mean(fees)), 8) if fees else 0.0,
+    }
 
 
 def _extract_live_xgb_vector(txs: List[Transaction], addr: str) -> Dict[str, float]:
@@ -269,9 +325,44 @@ def score_wallet_anomaly(
     if not typologies and feats["tx_count"] > 0:
         typologies.append("No elevated multi-signal typology observed in current window")
 
-    # Try real trained XGBoost + exact native TreeSHAP!
+    # Route Bitcoin wallets to REAL trained Elliptic++ Actor XGBoost + exact TreeSHAP!
+    btc_bundle = _load_btc_xgb_live() if wallet.network == "bitcoin" else {"booster": None}
     xgb_bundle = _load_xgb_live()
-    if xgb_bundle["booster"] is not None and txs and wallet.network in ("ethereum", "polygon", "bsc", "tron"):
+    if wallet.network == "bitcoin" and btc_bundle["booster"] is not None and txs:
+        import xgboost as xgb
+        fmap = _extract_live_btc_vector(txs, addr)
+        fnames = btc_bundle["features"]
+        vec = np.array([[fmap.get(f, 0.0) for f in fnames]], dtype=np.float32)
+        dm = xgb.DMatrix(vec, feature_names=fnames)
+        prob = float(btc_bundle["booster"].predict(dm)[0])
+        contribs = btc_bundle["booster"].predict(dm, pred_contribs=True)[0][:-1]
+        score = round(prob * 100.0, 1)
+        thr = btc_bundle["threshold"]
+        tier = "HIGH_REVIEW_PRIORITY" if prob >= max(thr, 0.7) else ("ELEVATED" if prob >= thr * 0.7 else "LOW")
+        decision = (
+            "High-priority analyst review recommended (Elliptic++ BTC Actor XGBoost)"
+            if tier == "HIGH_REVIEW_PRIORITY"
+            else ("Elevated BTC wallet risk indicators — inspect counterparties" if tier == "ELEVATED" else "Low illicit-pattern similarity")
+        )
+        contributions = sorted([
+            {
+                "feature": f.strip(), "label": f.strip(),
+                "value": round(float(fmap.get(f, 0.0)), 6), "baseline_mean": 0.0,
+                "deviation_z": round(float(c), 4),
+                "impact": "HIGH" if abs(c) >= 0.6 else ("MODERATE" if abs(c) >= 0.2 else "LOW"),
+            }
+            for f, c in zip(fnames, contribs)
+        ], key=lambda x: abs(x["deviation_z"]), reverse=True)
+        m_info = btc_bundle["metrics"] or {}
+        model_name = "Elliptic++BTC_XGBoost+TreeSHAP"
+        model_version = f"btc_live_v1 (disjoint ROC-AUC={m_info.get('roc_auc')})"
+        is_exp = False
+        limitation = (
+            "Trained on REAL Elliptic++ Actors Bitcoin Wallet Dataset (367,472 labeled rows, strict chronological "
+            f"+ address-disjoint test, block-height cols dropped, ROC-AUC={m_info.get('roc_auc')}, PR-AUC={m_info.get('pr_auc')}). "
+            "Selected over BTC MLP (ROC-AUC 0.6545) via strict model selection. Review priority ONLY — NEVER proof of guilt."
+        )
+    elif xgb_bundle["booster"] is not None and txs and wallet.network in ("ethereum", "polygon", "bsc", "tron"):
         import xgboost as xgb
         fmap = _extract_live_xgb_vector(txs, addr)
         fnames = xgb_bundle["features"]
