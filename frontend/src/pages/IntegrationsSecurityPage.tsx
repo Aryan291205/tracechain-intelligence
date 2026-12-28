@@ -77,15 +77,31 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Integrations"
-        subtitle="Manage external portal connections, notice drafts, and wallet submission workflows."
-        actions={
+      <div className="relative overflow-hidden rounded-2xl border border-amber-400/20 bg-[#0A1428] shadow-card">
+        <img
+          src="/images/sahyog-network.jpg"
+          alt="SAHYOG portal gateway"
+          className="absolute inset-0 h-full w-full object-cover opacity-50"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070E1D]/95 via-[#09152B]/82 to-[#09152B]/25" />
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
+          <div>
+            <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              System &amp; Portals
+            </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight heading-gradient">
+              SAHYOG &amp; Portal Integrations
+            </h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Manage external portal connections, notice drafts, and wallet submission workflows.
+            </p>
+          </div>
           <button className="btn-secondary text-xs" onClick={() => syncMut.mutate()}>
             <RefreshCw className="h-3.5 w-3.5" /> Sync Complaints
           </button>
-        }
-      />
+        </div>
+      </div>
       {msg && <NoticeBox tone="green">{msg}</NoticeBox>}
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
 
@@ -215,6 +231,7 @@ export function SecurityAuditPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="System & Portals"
         title="Security & Audit Log"
         subtitle="Review activity records, verify log integrity, and protect sensitive documents."
         actions={

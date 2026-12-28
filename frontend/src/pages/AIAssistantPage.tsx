@@ -48,6 +48,7 @@ export function AIAssistantPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Case Intelligence"
         title="Investigation Assistant"
         subtitle="Ask questions about your active case, draft requests, or explore alternative hypotheses."
       />

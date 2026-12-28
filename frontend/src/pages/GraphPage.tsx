@@ -162,6 +162,7 @@ export function GraphPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Tracing"
         title="Fund Flow Graph"
         subtitle="Trace how funds move between wallets, exchanges, and bridges."
       />

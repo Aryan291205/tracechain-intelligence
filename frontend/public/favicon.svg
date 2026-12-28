@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tc-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F1E3A"/>
+      <stop offset="55%" stop-color="#0C172E"/>
+      <stop offset="100%" stop-color="#0A2236"/>
+    </linearGradient>
+    <linearGradient id="tc-rim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="tc-link" x1="18" y1="18" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#tc-bg)" stroke="url(#tc-rim)" stroke-width="2.5"/>
+  <path d="M32 12L48 19.5V33C48 43.2 41.2 49.8 32 53C22.8 49.8 16 43.2 16 33V19.5L32 12Z" fill="#0A1426" stroke="url(#tc-rim)" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M24 30.5L29.5 25L35 30.5L29.5 36L24 30.5Z" stroke="url(#tc-link)" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M29 33.5L34.5 28L40 33.5L34.5 39L29 33.5Z" stroke="#22D3EE" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="32" cy="18.5" r="2.6" fill="#34D399"/>
+  <circle cx="32" cy="45.5" r="2.1" fill="#F59E0B"/>
+</svg>

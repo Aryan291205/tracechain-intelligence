@@ -69,6 +69,7 @@ export function CasesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Investigations"
         title="Cases"
         subtitle="Manage your assigned investigations, linked wallets, notes, and reports."
         actions={

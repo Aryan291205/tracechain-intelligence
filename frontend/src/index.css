@@ -3,10 +3,23 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    background-color: #060b14;
-    color: #e2e8f0;
-    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #070d19;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% -10%, rgba(99, 102, 241, 0.14), transparent 60%),
+      radial-gradient(ellipse 65% 40% at 85% 0%, rgba(34, 211, 238, 0.10), transparent 55%),
+      radial-gradient(ellipse 50% 35% at 50% 100%, rgba(16, 185, 129, 0.05), transparent 65%);
+    background-attachment: fixed;
+    color: #e6edf8;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   }
 }
 
@@ -15,25 +28,46 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0d1526;
+  background: #0a1222;
 }
 ::-webkit-scrollbar-thumb {
-  background: #233554;
-  border-radius: 3px;
+  background: #27406a;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #06b6d4;
+  background: #22d3ee;
 }
 
 .input-dark {
-  @apply w-full rounded-md border border-borderline bg-obsidian px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-accent focus:outline-none;
+  @apply w-full rounded-lg border border-borderline bg-[#081020]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 shadow-inner transition focus:border-accent/80 focus:bg-[#0a1428] focus:outline-none focus:ring-2 focus:ring-cyan-500/20;
 }
+
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-md bg-cyan-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-cyan-950/50 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
 }
+
 .btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-md border border-borderline bg-surface px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-cyan-500/60 hover:text-white disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borderline bg-surface/80 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-cyan-400/50 hover:bg-surface hover:text-white disabled:opacity-50;
 }
+
 .panel-card {
-  @apply rounded-lg border border-borderline bg-panel;
+  @apply rounded-xl border border-borderline/90 bg-panel/90 backdrop-blur-sm;
+  box-shadow: 0 10px 28px -14px rgba(2, 6, 23, 0.72), inset 0 1px 0 0 rgba(186, 214, 255, 0.06);
+}
+
+.panel-card-interactive {
+  @apply panel-card transition duration-200 hover:border-cyan-400/45 hover:bg-[#111d36];
+}
+
+.glass-panel {
+  @apply rounded-2xl border border-white/10 bg-[#0d172b]/75 backdrop-blur-xl;
+  box-shadow: 0 24px 64px -20px rgba(2, 6, 23, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.heading-gradient {
+  @apply bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent;
+}
+
+.dept-gradient {
+  @apply bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300 bg-clip-text text-transparent;
 }

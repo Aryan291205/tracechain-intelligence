@@ -68,6 +68,7 @@ export function ComplaintsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Investigations"
         title="Complaint Intake"
         subtitle="Upload a complaint document or paste text to automatically identify wallet addresses and references."
       />

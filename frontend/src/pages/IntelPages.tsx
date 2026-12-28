@@ -17,6 +17,7 @@ export function VaspPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Attribution"
         title="Exchanges & Services"
         subtitle="Known exchange and service addresses linked to wallets in your investigations."
       />
@@ -94,6 +95,7 @@ export function CrossChainPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Attribution"
         title="Cross-Chain Activity"
         subtitle="Track potential movement of funds across different blockchain networks."
       />
@@ -163,6 +165,7 @@ export function CorrelationsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Investigations"
         title="Related Cases"
         subtitle="Discover shared wallets or transactions connecting separate investigations."
         actions={

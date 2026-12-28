@@ -26,10 +26,24 @@ export function EvidencePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Evidence Vault"
-        subtitle="Securely stored case records with tamper detection and integrity verification."
-      />
+      <div className="relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-[#0A1428] shadow-card">
+        <img
+          src="/images/intel-tracing.jpg"
+          alt="Evidence vault security visual"
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070E1D]/95 via-[#09152B]/80 to-[#09152B]/30" />
+        <div className="relative z-10 p-5 md:p-6">
+          <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            Evidence &amp; Reports
+          </div>
+          <h1 className="font-display text-2xl font-bold tracking-tight heading-gradient">Evidence Vault</h1>
+          <p className="mt-1 text-sm text-slate-300">
+            Securely stored case records with tamper detection and integrity verification.
+          </p>
+        </div>
+      </div>
       {err && <NoticeBox tone="red">{err}</NoticeBox>}
       {verifyResult && (
         <NoticeBox tone={verifyResult.status === 'INTEGRITY VERIFIED' ? 'green' : 'red'}>
@@ -116,6 +130,7 @@ export function ReportsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Evidence & Reports"
         title="Reports"
         subtitle="Generate and download formal investigation reports from case records."
       />

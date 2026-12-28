@@ -53,6 +53,7 @@ export function WalletsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Tracing"
         title="Wallet Analysis"
         subtitle="Check wallet history, identify linked exchanges, and review risk indicators."
       />

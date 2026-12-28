@@ -17,6 +17,7 @@ export function TransactionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        eyebrow="Tracing"
         title="Transactions"
         subtitle="Search and inspect recorded cryptocurrency transfers across supported networks."
       />
