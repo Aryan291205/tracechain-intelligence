@@ -10,7 +10,7 @@ from app.models.entities import CrossChainCorrelation, Transaction, VASPAddressL
 
 
 def _norm_addr(network: str, addr: str) -> str:
-    if network in ("ethereum", "bsc", "polygon"):
+    if network in ("ethereum", "sepolia", "bsc", "polygon"):
         return (addr or "").lower()
     return addr or ""
 

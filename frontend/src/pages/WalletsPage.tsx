@@ -73,12 +73,13 @@ export function WalletsPage() {
           <div>
             <label className="mb-1 block text-xs text-slate-400">Blockchain Network</label>
             <select className="input-dark text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
-              <option value="tron">TRON (TRC-20 / TRX)</option>
-              <option value="ethereum">Ethereum (ERC-20 / ETH)</option>
-              <option value="bitcoin">Bitcoin (UTXO)</option>
-              <option value="bsc">BNB Smart Chain (Phase 2)</option>
-              <option value="polygon">Polygon (Phase 2)</option>
-              <option value="solana">Solana (Phase 3 Boundary)</option>
+              <option value="sepolia">Ethereum Sepolia (Testnet)</option>
+              <option value="ethereum">Ethereum Mainnet</option>
+              <option value="tron">TRON</option>
+              <option value="bitcoin">Bitcoin</option>
+              <option value="polygon">Polygon</option>
+              <option value="bsc">BNB Smart Chain</option>
+              <option value="solana">Solana</option>
             </select>
           </div>
           <div className="flex items-end">

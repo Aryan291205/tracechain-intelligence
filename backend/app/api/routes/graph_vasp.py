@@ -90,7 +90,7 @@ def run_vasp_attribution(body: VASPAttributeRequest, user: User = Depends(get_cu
     if body.wallet_id:
         wallet = db.query(Wallet).filter(Wallet.id == body.wallet_id).first()
     elif body.address and body.network:
-        norm = body.address.lower() if body.network.lower() in ("ethereum", "bsc", "polygon") else body.address
+        norm = body.address.lower() if body.network.lower() in ("ethereum", "sepolia", "bsc", "polygon") else body.address
         wallet = db.query(Wallet).filter(Wallet.network == body.network.lower(), Wallet.canonical_address == norm).first()
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found in database. Analyze it first.")

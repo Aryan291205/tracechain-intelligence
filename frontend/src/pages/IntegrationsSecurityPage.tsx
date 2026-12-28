@@ -117,6 +117,7 @@ export function IntegrationsPage() {
         <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
           <input className="input-dark font-mono text-xs md:col-span-3" value={hookAddr} onChange={(e) => setHookAddr(e.target.value)} placeholder="Suspect wallet address..." />
           <select className="input-dark text-xs" value={hookNet} onChange={(e) => setHookNet(e.target.value)}>
+            <option value="sepolia">Sepolia (Testnet)</option>
             <option value="ethereum">Ethereum</option>
             <option value="polygon">Polygon</option>
             <option value="tron">TRON</option>

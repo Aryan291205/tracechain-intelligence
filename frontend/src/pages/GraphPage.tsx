@@ -176,6 +176,7 @@ export function GraphPage() {
         <div>
           <label className="mb-1 block text-[11px] text-slate-400">Network</label>
           <select className="input-dark text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
+            <option value="sepolia">Sepolia (Testnet)</option>
             <option value="tron">TRON</option>
             <option value="ethereum">Ethereum</option>
             <option value="polygon">Polygon</option>

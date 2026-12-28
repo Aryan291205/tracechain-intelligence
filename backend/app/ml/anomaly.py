@@ -362,7 +362,7 @@ def score_wallet_anomaly(
             f"+ address-disjoint test, block-height cols dropped, ROC-AUC={m_info.get('roc_auc')}, PR-AUC={m_info.get('pr_auc')}). "
             "Selected over BTC MLP (ROC-AUC 0.6545) via strict model selection. Review priority ONLY — NEVER proof of guilt."
         )
-    elif xgb_bundle["booster"] is not None and txs and wallet.network in ("ethereum", "polygon", "bsc", "tron"):
+    elif xgb_bundle["booster"] is not None and txs and wallet.network in ("ethereum", "sepolia", "polygon", "bsc", "tron"):
         import xgboost as xgb
         fmap = _extract_live_xgb_vector(txs, addr)
         fnames = xgb_bundle["features"]

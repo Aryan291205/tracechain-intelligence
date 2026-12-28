@@ -15,6 +15,7 @@ class AdapterRegistry:
         settings = get_settings()
         self._adapters: Dict[str, BaseBlockchainAdapter] = {
             "ethereum": EthereumAdapter(rpc_url=settings.ETHEREUM_RPC_URL, network_name="ethereum", chain_id="1"),
+            "sepolia": EthereumAdapter(rpc_url=settings.SEPOLIA_RPC_URL, network_name="sepolia", chain_id="11155111"),
             "tron": TronAdapter(),
             "bitcoin": BitcoinAdapter(),
             "bsc": EthereumAdapter(rpc_url=settings.BSC_RPC_URL, network_name="bsc", chain_id="56"),

@@ -30,8 +30,10 @@ export function TransactionsPage() {
         />
         <select className="input-dark w-44 text-xs" value={network} onChange={(e) => setNetwork(e.target.value)}>
           <option value="">All Networks</option>
+          <option value="sepolia">Sepolia (Testnet)</option>
           <option value="tron">TRON</option>
           <option value="ethereum">Ethereum</option>
+          <option value="polygon">Polygon</option>
           <option value="bitcoin">Bitcoin</option>
         </select>
       </div>

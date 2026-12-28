@@ -104,16 +104,16 @@ class EthereumAdapter(BaseBlockchainAdapter):
                 error_message="Live blockchain APIs are disabled in configuration (ENABLE_LIVE_BLOCKCHAIN_APIS=false).",
             )
 
-        # 1) Etherscan V2 if key is provided (supports Ethereum mainnet + EVM chains when permitted by plan)
-        if self.settings.ETHERSCAN_API_KEY and self.network in ("ethereum", "bsc", "polygon"):
+        # 1) Etherscan V2 if key is provided (supports Ethereum mainnet, Sepolia testnet + EVM chains)
+        if self.settings.ETHERSCAN_API_KEY and self.network in ("ethereum", "sepolia", "bsc", "polygon"):
             res = await self._fetch_via_etherscan(val.address, limit)
             if res.status in (FetchStatus.OK, FetchStatus.NO_TRANSACTIONS_FOUND):
                 return res
-            if self.network == "ethereum":
+            if self.network in ("ethereum", "sepolia"):
                 return res
 
-        # 2) Blockscout V2 free public API (Ethereum mainnet — no key required!)
-        if self.network == "ethereum":
+        # 2) Blockscout V2 free public API (Ethereum mainnet / Sepolia — no key required!)
+        if self.network in ("ethereum", "sepolia"):
             res = await self._fetch_via_blockscout(val.address, limit)
             if res.status in (FetchStatus.OK, FetchStatus.NO_TRANSACTIONS_FOUND):
                 return res
@@ -144,7 +144,7 @@ class EthereumAdapter(BaseBlockchainAdapter):
         )
 
     async def _fetch_via_blockscout(self, address: str, limit: int) -> AdapterResponse:
-        base = self.settings.BLOCKSCOUT_ETH_API.rstrip("/")
+        base = ("https://eth-sepolia.blockscout.com/api/v2" if self.network == "sepolia" else self.settings.BLOCKSCOUT_ETH_API).rstrip("/")
         txs: List[NormalizedTransaction] = []
         is_partial = False
 
@@ -287,7 +287,7 @@ class EthereumAdapter(BaseBlockchainAdapter):
                     timestamp=ts,
                     from_address=str(item.get("from", "")).lower(),
                     to_address=str(item.get("to", "")).lower(),
-                    asset_symbol="ETH" if self.network == "ethereum" else ("BNB" if self.network == "bsc" else "POL"),
+                    asset_symbol="ETH" if self.network in ("ethereum", "sepolia") else ("BNB" if self.network == "bsc" else "POL"),
                     amount=round(val_wei / 1e18, 8),
                     amount_raw=str(val_wei),
                     fee=round(fee, 8),
@@ -356,7 +356,7 @@ class EthereumAdapter(BaseBlockchainAdapter):
             block_number=int(tx["blockNumber"], 16) if tx.get("blockNumber") else None,
             from_address=(tx.get("from") or "").lower(),
             to_address=(tx.get("to") or "").lower(),
-            asset_symbol="ETH" if self.network == "ethereum" else ("BNB" if self.network == "bsc" else "POL"),
+            asset_symbol="ETH" if self.network in ("ethereum", "sepolia") else ("BNB" if self.network == "bsc" else "POL"),
             amount=round(val_wei / 1e18, 8),
             amount_raw=str(val_wei),
             transaction_status="confirmed" if (receipt and receipt.get("status") == "0x1") else "pending",

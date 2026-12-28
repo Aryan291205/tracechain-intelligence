@@ -147,6 +147,7 @@ def extract_complaint_intelligence(text: str, pages: List[Dict[str, Any]] | None
     # Networks & assets mentioned
     networks_mentioned = []
     for net, kws in [
+        ("sepolia", ["sepolia", "sepoliaeth", "testnet"]),
         ("tron", ["tron", "trc-20", "trc20", "trx"]),
         ("ethereum", ["ethereum", "erc-20", "erc20", "eth"]),
         ("bitcoin", ["bitcoin", "btc"]),
