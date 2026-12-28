@@ -14,8 +14,15 @@ const QUICK_PROMPTS = [
 export function AIAssistantPage() {
   const [question, setQuestion] = useState('');
   const [caseId, setCaseId] = useState<string>('');
+  const [mode, setMode] = useState<string>('qa');
+  const [showPromptIdx, setShowPromptIdx] = useState<number | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [err, setErr] = useState('');
+
+  const { data: modesData } = useQuery({
+    queryKey: ['ai-modes'],
+    queryFn: async () => (await api.get('/ai/modes')).data,
+  });
 
   const { data: casesData } = useQuery({
     queryKey: ['cases-ai'],
@@ -29,7 +36,7 @@ export function AIAssistantPage() {
 
   const askMut = useMutation({
     mutationFn: async (q: string) =>
-      (await api.post('/ai/assistant', { question: q, case_id: caseId ? Number(caseId) : undefined })).data,
+      (await api.post('/ai/assistant', { question: q, case_id: caseId ? Number(caseId) : undefined, mode, include_prompt_preview: true })).data,
     onSuccess: (res) => {
       setHistory((prev) => [res, ...prev]);
       setQuestion('');
@@ -55,6 +62,20 @@ export function AIAssistantPage() {
                 {(casesData?.cases || []).map((c: any) => (
                   <option key={c.id} value={c.id}>
                     {c.case_reference} — {c.title.slice(0, 40)}
+                  </option>
+                ))}
+              </select>
+              <select className="input-dark w-60 text-xs" value={mode} onChange={(e) => setMode(e.target.value)}>
+                {(modesData?.modes || [
+                  { id: 'qa', label: 'Interactive Q&A' },
+                  { id: 'investigation_summary', label: 'Executive Case Briefing' },
+                  { id: 'alternative_hypotheses', label: "Devil's Advocate / Hypotheses" },
+                  { id: 'vasp_disclosure_draft', label: 'VASP Lawful Disclosure Draft' },
+                  { id: 'sahyog_notice_draft', label: 'SAHYOG Sec. 79(3)(b) Draft' },
+                  { id: 'next_steps_plan', label: 'Actionable Forensic Plan' },
+                ]).map((m: any) => (
+                  <option key={m.id} value={m.id}>
+                    Mode: {m.label}
                   </option>
                 ))}
               </select>
@@ -101,10 +122,29 @@ export function AIAssistantPage() {
             )}
             {history.map((item, idx) => (
               <div key={idx} className="panel-card space-y-3 p-4 text-xs">
-                <div className="flex items-center justify-between gap-2 border-b border-borderline pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-2">
                   <span className="font-semibold text-white">Q: {item.question}</span>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-cyan-300">{item.engine}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.mode_label && <span className="rounded bg-cyan-500/15 px-2 py-0.5 text-[10px] text-cyan-300">{item.mode_label}</span>}
+                    {item.playbook_matched && <span className="rounded bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-300">{item.playbook_matched}</span>}
+                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{item.engine}</span>
+                    {item.system_prompt_preview && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPromptIdx(showPromptIdx === idx ? null : idx)}
+                        className="rounded border border-borderline px-2 py-0.5 text-[10px] text-slate-300 hover:border-cyan-500/50"
+                      >
+                        {showPromptIdx === idx ? 'Hide Prompt' : 'Inspect Prompt'}
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {item.provider_note && <div className="text-[11px] text-amber-300/90">{item.provider_note}</div>}
+                {showPromptIdx === idx && item.system_prompt_preview && (
+                  <pre className="max-h-52 overflow-auto rounded border border-cyan-500/30 bg-obsidian p-2.5 font-mono text-[10px] text-cyan-200">
+                    {item.system_prompt_preview}
+                  </pre>
+                )}
                 <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-200">{item.answer}</pre>
                 {item.citations?.length > 0 && (
                   <div className="border-t border-borderline pt-2">

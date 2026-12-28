@@ -327,3 +327,25 @@ def test_x25519_hkdf_sha256_envelope_and_encrypted_db_fields(client):
     assert "JBSWY3DPEHPK3PXP" not in stored_field
     assert crypto.decrypt_field(stored_field) == "JBSWY3DPEHPK3PXP"
 
+
+def test_dynamic_case_adaptive_prompt_composer(client):
+    tok_sr = _login(client, "priya.sharma@i4c.gov.in.demo", "TraceChain@2026!")
+    cases = client.get("/api/v1/cases", headers=_auth(tok_sr)).json()["cases"]
+    c1 = next(c for c in cases if c["case_reference"] == "TRC-2026-INV001")
+    c2 = next(c for c in cases if c["case_reference"] == "TRC-2026-INV002")
+
+    r1 = client.post("/api/v1/ai/assistant", json={"question": "Draft disclosure", "case_id": c1["id"], "mode": "vasp_disclosure_draft"}, headers=_auth(tok_sr))
+    r2 = client.post("/api/v1/ai/assistant", json={"question": "Give hypotheses", "case_id": c2["id"], "mode": "alternative_hypotheses"}, headers=_auth(tok_sr))
+    assert r1.status_code == 200 and r2.status_code == 200
+    b1, b2 = r1.json(), r2.json()
+
+    # Different cases & modes produce DIFFERENT dynamic system prompts & playbooks!
+    assert b1["system_prompt_preview"] != b2["system_prompt_preview"]
+    assert "Investment" in b1["playbook_matched"]
+    assert "Digital Arrest" in b2["playbook_matched"]
+    assert b1["mode"] == "vasp_disclosure_draft"
+    assert b2["mode"] == "alternative_hypotheses"
+    # Immutable security rules stay enforced in BOTH
+    assert "IMMUTABLE SECURITY & FORENSIC RULES" in b1["system_prompt_preview"]
+    assert "IMMUTABLE SECURITY & FORENSIC RULES" in b2["system_prompt_preview"]
+

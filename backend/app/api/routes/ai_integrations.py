@@ -36,21 +36,29 @@ from app.models.entities import (
     User,
     Wallet,
 )
-from app.rag.service import run_investigation_assistant
+from app.rag.service import list_document_modes, run_investigation_assistant
 from app.schemas import AIQueryRequest, SahyogDraftRequest
 
 router = APIRouter(tags=["AI, RAG & Government Integrations"])
+
+
+@router.get("/ai/modes")
+def ai_modes(_user: User = Depends(get_current_user)):
+    return {"modes": list_document_modes()}
 
 
 @router.post("/ai/assistant")
 async def ai_assistant(body: AIQueryRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if body.case_id is not None:
         assert_case_access(db, user, body.case_id, write=False)
-    result = await run_investigation_assistant(db, user, body.question, case_id=body.case_id)
+    result = await run_investigation_assistant(
+        db, user, body.question, case_id=body.case_id,
+        mode=body.mode, include_prompt_preview=body.include_prompt_preview,
+    )
     append_audit_event(
         db, action="AI_ASSISTANT_QUERY", actor_id=user.id, actor_email=user.email,
         case_id=body.case_id, resource_type="ai",
-        event_data={"engine": result["engine"], "citations": len(result["citations"])}, commit=True,
+        event_data={"engine": result["engine"], "mode": result["mode"], "citations": len(result["citations"])}, commit=True,
     )
     return result
 

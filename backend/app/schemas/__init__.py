@@ -145,6 +145,8 @@ class CorrelationReviewRequest(BaseModel):
 class AIQueryRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
     case_id: Optional[int] = None
+    mode: str = "qa"
+    include_prompt_preview: bool = True
 
 
 class SahyogDraftRequest(BaseModel):
