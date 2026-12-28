@@ -1,13 +1,22 @@
 from collections import Counter
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.blockchain.registry import get_adapter_registry
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.permissions import UserRole, get_accessible_case_ids, require_roles
-from app.evidence.audit import verify_audit_chain
+from app.core.permissions import ROLE_LABELS, UserRole, get_accessible_case_ids, require_roles
+
+
+def _role_label(role: str) -> str:
+    try:
+        return ROLE_LABELS.get(UserRole(role), role.replace("_", " ").title())
+    except ValueError:
+        return role.replace("_", " ").title()
+from app.core.security import hash_password
+from app.evidence.audit import append_audit_event, verify_audit_chain
 from app.graph_engine.engine import neo4j_status
 from app.models.entities import (
     AttributionFinding,
@@ -176,4 +185,127 @@ def admin_system_status(user: User = Depends(get_current_user), db: Session = De
             }
             for j in jobs
         ],
+    }
+
+
+class UserCreateRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=255)
+    display_name: str = Field(..., min_length=2, max_length=150)
+    role: str = Field(default="investigator")
+    password: str = Field(..., min_length=10, max_length=128)
+    department: str | None = Field(default=None, max_length=150)
+    badge_id: str | None = Field(default=None, max_length=64)
+
+
+class UserUpdateRequest(BaseModel):
+    display_name: str | None = Field(default=None, max_length=150)
+    role: str | None = None
+    status: str | None = None
+    department: str | None = Field(default=None, max_length=150)
+
+
+@router.get("/users")
+def list_users(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR])
+    rows = db.query(User).order_by(User.created_at.asc()).all()
+    return {
+        "users": [
+            {
+                "id": u.id,
+                "email": u.email,
+                "display_name": u.display_name,
+                "role": u.role,
+                "role_label": _role_label(u.role),
+                "department": u.department,
+                "badge_id": u.badge_id,
+                "status": u.status,
+                "mfa_enabled": u.mfa_enabled,
+                "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+                "created_at": u.created_at.isoformat(),
+            }
+            for u in rows
+        ]
+    }
+
+
+@router.post("/users")
+def create_user(body: UserCreateRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN])
+    valid_roles = {r.value for r in UserRole}
+    if body.role not in valid_roles:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Allowed: {sorted(valid_roles)}")
+    email = body.email.strip().lower()
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=409, detail="User with this email already exists.")
+
+    new_user = User(
+        email=email,
+        display_name=body.display_name.strip(),
+        role=body.role,
+        password_hash=hash_password(body.password),
+        department=body.department,
+        badge_id=body.badge_id,
+        status="active",
+    )
+    db.add(new_user)
+    db.flush()
+    append_audit_event(
+        db, action="USER_CREATED", actor_id=user.id, actor_email=user.email,
+        resource_type="user", resource_id=str(new_user.id),
+        event_data={"email": new_user.email, "role": new_user.role},
+        commit=True,
+    )
+    return {
+        "id": new_user.id,
+        "email": new_user.email,
+        "display_name": new_user.display_name,
+        "role": new_user.role,
+        "role_label": _role_label(new_user.role),
+        "status": new_user.status,
+    }
+
+
+@router.patch("/users/{user_id}")
+def update_user(
+    user_id: int,
+    body: UserUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN])
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    changes = {}
+    if body.display_name is not None:
+        target.display_name = body.display_name.strip()
+        changes["display_name"] = target.display_name
+    if body.department is not None:
+        target.department = body.department
+        changes["department"] = body.department
+    if body.role is not None:
+        valid_roles = {r.value for r in UserRole}
+        if body.role not in valid_roles:
+            raise HTTPException(status_code=400, detail=f"Invalid role. Allowed: {sorted(valid_roles)}")
+        target.role = body.role
+        changes["role"] = body.role
+    if body.status is not None:
+        if body.status not in ("active", "disabled"):
+            raise HTTPException(status_code=400, detail="Status must be 'active' or 'disabled'.")
+        target.status = body.status
+        changes["status"] = body.status
+    db.flush()
+    append_audit_event(
+        db, action="USER_UPDATED", actor_id=user.id, actor_email=user.email,
+        resource_type="user", resource_id=str(target.id),
+        event_data=changes,
+        commit=True,
+    )
+    return {
+        "id": target.id,
+        "email": target.email,
+        "display_name": target.display_name,
+        "role": target.role,
+        "role_label": _role_label(target.role),
+        "status": target.status,
     }

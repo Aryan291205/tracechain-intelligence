@@ -374,3 +374,67 @@ def test_privacy_shield_zero_pii_mask_and_rehydrate():
     assert shield.unmask(masked) == raw
     assert shield.summary()["total_entities_shielded"] >= 9
 
+
+def test_counterparties_tx_detail_and_admin_user_rbac(client):
+    tok_inv = _login(client, "arjun.mehta@i4c.gov.in.demo", "TraceChain@2026!")
+    tok_admin = _login(client, "admin@tracechain.local", "AdminTrace@2026!")
+
+    # Wallet counterparties & single-tx detail endpoints work cleanly
+    wallets = client.get("/api/v1/wallets", headers=_auth(tok_admin)).json()["wallets"]
+    assert len(wallets) >= 1
+    w_id = wallets[0]["id"]
+    cp = client.get(f"/api/v1/wallets/{w_id}/counterparties", headers=_auth(tok_admin))
+    assert cp.status_code == 200
+    assert "counterparties" in cp.json()
+
+    txs = client.get("/api/v1/transactions?limit=5", headers=_auth(tok_admin)).json()["transactions"]
+    assert len(txs) >= 1
+    tx_detail = client.get(f"/api/v1/transactions/{txs[0]['id']}", headers=_auth(tok_admin))
+    assert tx_detail.status_code == 200
+    assert tx_detail.json()["transaction_hash"] == txs[0]["transaction_hash"]
+
+    # Non-admin MUST be blocked from user administration (403)
+    assert client.get("/api/v1/users", headers=_auth(tok_inv)).status_code == 403
+    assert client.post("/api/v1/users", json={
+        "email": "unauthorized@test.local",
+        "display_name": "Nope",
+        "role": "investigator",
+        "password": "StrongPassword@2026!",
+    }, headers=_auth(tok_inv)).status_code == 403
+
+    # Admin can list, create, and update users
+    listed = client.get("/api/v1/users", headers=_auth(tok_admin))
+    assert listed.status_code == 200
+    assert len(listed.json()["users"]) >= 3
+
+    created = client.post("/api/v1/users", json={
+        "email": "new.officer@i4c.gov.in.demo",
+        "display_name": "New Officer",
+        "role": "investigator",
+        "password": "StrongPassword@2026!",
+        "department": "Cyber Forensics",
+    }, headers=_auth(tok_admin))
+    assert created.status_code == 200, created.text
+    uid = created.json()["id"]
+
+    updated = client.patch(f"/api/v1/users/{uid}", json={"status": "disabled"}, headers=_auth(tok_admin))
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "disabled"
+
+
+def test_celery_module_neo4j_sync_and_storage_traversal_guard(client):
+    from app.background import celery_app as celery_mod
+    from app.evidence.storage import retrieve_decrypted_object
+
+    assert hasattr(celery_mod, "task_live_wallet_crawl")
+    assert hasattr(celery_mod, "task_verify_audit_chain")
+
+    with pytest.raises(ValueError):
+        retrieve_decrypted_object("../../etc/passwd", {})
+
+    tok_admin = _login(client, "admin@tracechain.local", "AdminTrace@2026!")
+    neo = client.post("/api/v1/graph/sync-neo4j", headers=_auth(tok_admin))
+    assert neo.status_code == 200
+    assert neo.json()["synced"] is False
+    assert "networkx" in neo.json()["engine"]
+

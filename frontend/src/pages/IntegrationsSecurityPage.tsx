@@ -210,6 +210,11 @@ export function SecurityAuditPage() {
     queryKey: ['security-pub-keys'],
     queryFn: async () => (await api.get('/security/public-keys')).data,
   });
+  const { data: usersData } = useQuery({
+    queryKey: ['admin-users'],
+    queryFn: async () => (await api.get('/users')).data,
+    retry: false,
+  });
 
   const verifyMut = useMutation({
     mutationFn: async () => (await api.post('/audit/verify')).data,
@@ -288,6 +293,37 @@ export function SecurityAuditPage() {
       )}
 
       {error && <NoticeBox tone="amber">{formatError(error)} (Full audit ledger requires Senior Investigator, Auditor, or Admin role.)</NoticeBox>}
+
+      {usersData && (
+        <div className="panel-card overflow-x-auto">
+          <div className="border-b border-borderline px-4 py-3">
+            <div className="text-sm font-semibold text-white">Authorized Officers</div>
+            <div className="text-[11px] text-slate-400">Active portal accounts and assigned roles</div>
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-borderline bg-surface/60 text-[11px] uppercase text-slate-400">
+              <tr>
+                <th className="px-3 py-2">Officer</th>
+                <th className="px-3 py-2">Email</th>
+                <th className="px-3 py-2">Role</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">MFA</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-borderline/60">
+              {(usersData.users || []).map((u: any) => (
+                <tr key={u.id}>
+                  <td className="px-3 py-2 font-medium text-white">{u.display_name}</td>
+                  <td className="px-3 py-2 font-mono text-[11px] text-slate-300">{u.email}</td>
+                  <td className="px-3 py-2 text-cyan-300">{u.role_label}</td>
+                  <td className="px-3 py-2"><StatusBadge status={u.status} /></td>
+                  <td className="px-3 py-2 text-slate-400">{u.mfa_enabled ? 'Enabled' : 'Off'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {events && (
         <div className="panel-card overflow-x-auto">

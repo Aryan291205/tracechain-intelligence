@@ -1,3 +1,4 @@
+import io
 import os
 import re
 import uuid
@@ -45,26 +46,55 @@ def validate_upload(filename: str, data: bytes) -> Tuple[str, str]:
     return safe_name, ext
 
 
+def _get_minio_client():
+    """Creates a MinIO S3 client using environment-configured credentials."""
+    from minio import Minio  # type: ignore
+
+    settings = get_settings()
+    client = Minio(
+        settings.MINIO_ENDPOINT,
+        access_key=settings.MINIO_ACCESS_KEY,
+        secret_key=settings.MINIO_SECRET_KEY,
+        secure=settings.MINIO_SECURE,
+    )
+    if not client.bucket_exists(settings.MINIO_BUCKET):
+        client.make_bucket(settings.MINIO_BUCKET)
+    return client, settings.MINIO_BUCKET
+
+
 def store_encrypted_object(data: bytes, category: str, extension: str = ".bin") -> Dict[str, object]:
-    """Encrypts bytes with AES-256-GCM and stores them under a UUID key (prevents path traversal)."""
+    """Encrypts bytes with AES-256-GCM and stores them in MinIO (when configured) or local encrypted store."""
     settings = get_settings()
     crypto = get_crypto_manager()
     file_hash = sha256_bytes(data)
-    object_id = f"{category}/{uuid.uuid4().hex}{extension}.enc"
+    safe_category = SAFE_FILENAME_RE.sub("_", category).strip("._") or "evidence"
+    safe_ext = extension if extension.startswith(".") else f".{extension}"
+    object_id = f"{safe_category}/{uuid.uuid4().hex}{safe_ext}.enc"
     aad = f"tracechain:{object_id}".encode("utf-8")
     ciphertext, enc_meta = crypto.encrypt_bytes(data, associated_data=aad)
     enc_meta["aad"] = aad.decode("utf-8")
 
-    # Local encrypted object store mirroring MinIO S3 layout
-    root = Path(settings.LOCAL_STORAGE_PATH).resolve()
-    target = (root / object_id).resolve()
-    if not str(target).startswith(str(root)):
-        raise ValueError("Path traversal attempt detected.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(ciphertext)
+    if settings.STORAGE_BACKEND == "minio":
+        client, bucket = _get_minio_client()
+        client.put_object(
+            bucket,
+            object_id,
+            io.BytesIO(ciphertext),
+            length=len(ciphertext),
+            content_type="application/octet-stream",
+        )
+        backend_used = "minio"
+    else:
+        root = Path(settings.LOCAL_STORAGE_PATH).resolve()
+        target = (root / object_id).resolve()
+        if not str(target).startswith(str(root)):
+            raise ValueError("Path traversal attempt detected.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(ciphertext)
+        backend_used = "local_encrypted"
 
     return {
-        "storage_backend": "local_encrypted" if settings.STORAGE_BACKEND == "local" else "minio",
+        "storage_backend": backend_used,
         "file_reference": object_id,
         "sha256_hash": file_hash,
         "size_bytes": len(data),
@@ -73,16 +103,30 @@ def store_encrypted_object(data: bytes, category: str, extension: str = ".bin") 
 
 
 def retrieve_decrypted_object(file_reference: str, encryption_metadata: Dict[str, str]) -> bytes:
-    """Retrieves and decrypts a stored evidence object, rejecting path traversal."""
+    """Retrieves and decrypts a stored evidence object from MinIO or local store, rejecting path traversal."""
     settings = get_settings()
     crypto = get_crypto_manager()
-    root = Path(settings.LOCAL_STORAGE_PATH).resolve()
-    target = (root / file_reference).resolve()
-    if not str(target).startswith(str(root)):
-        raise ValueError("Invalid object reference (path traversal rejected).")
-    if not target.exists():
-        raise FileNotFoundError(f"Evidence object missing from storage: {file_reference}")
 
-    ciphertext = target.read_bytes()
+    # Reject traversal segments regardless of storage backend
+    if not file_reference or ".." in file_reference.split("/") or file_reference.startswith("/"):
+        raise ValueError("Invalid object reference (path traversal rejected).")
+
+    if settings.STORAGE_BACKEND == "minio":
+        client, bucket = _get_minio_client()
+        resp = client.get_object(bucket, file_reference)
+        try:
+            ciphertext = resp.read()
+        finally:
+            resp.close()
+            resp.release_conn()
+    else:
+        root = Path(settings.LOCAL_STORAGE_PATH).resolve()
+        target = (root / file_reference).resolve()
+        if not str(target).startswith(str(root)):
+            raise ValueError("Invalid object reference (path traversal rejected).")
+        if not target.exists():
+            raise FileNotFoundError(f"Evidence object missing from storage: {file_reference}")
+        ciphertext = target.read_bytes()
+
     aad = encryption_metadata.get("aad", "").encode("utf-8")
     return crypto.decrypt_bytes(ciphertext, encryption_metadata, associated_data=aad)

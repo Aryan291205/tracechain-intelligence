@@ -15,7 +15,7 @@ from app.core.permissions import UserRole, assert_case_access, require_roles
 from app.evidence.audit import append_audit_event
 from app.intelligence.correlation import discover_cross_complaint_links
 from app.ml.anomaly import score_wallet_anomaly
-from app.models.entities import CrossComplaintLink, InvestigationCase, Transaction, User, Wallet
+from app.models.entities import CrossComplaintLink, InvestigationCase, Transaction, User, VASPAddressLabel, Wallet
 from app.schemas import WalletAnalyzeRequest, WalletValidateRequest
 
 router = APIRouter(tags=["Wallets & Transactions"])
@@ -312,6 +312,125 @@ def list_transactions(
             }
             for t in rows
         ],
+    }
+
+
+@router.get("/wallets/{wallet_id}/counterparties")
+def get_wallet_counterparties(
+    wallet_id: int,
+    limit: int = Query(default=50, ge=1, le=200),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns ranked counterparties interacting with the wallet plus any known VASP labels."""
+    wallet = db.query(Wallet).filter(Wallet.id == wallet_id).first()
+    if not wallet:
+        raise HTTPException(status_code=404, detail="Wallet not found.")
+    addr = wallet.canonical_address
+    txs = db.query(Transaction).filter(
+        Transaction.network == wallet.network,
+        (Transaction.from_address == addr) | (Transaction.to_address == addr),
+    ).all()
+
+    labels = {
+        lbl.canonical_address: lbl
+        for lbl in db.query(VASPAddressLabel).filter(VASPAddressLabel.network == wallet.network).all()
+    }
+
+    stats: dict[str, dict] = {}
+    for t in txs:
+        if t.from_address == addr and t.to_address != addr:
+            cp = t.to_address
+            direction = "outgoing"
+        elif t.to_address == addr and t.from_address != addr:
+            cp = t.from_address
+            direction = "incoming"
+        else:
+            continue
+        entry = stats.setdefault(cp, {
+            "address": cp,
+            "network": wallet.network,
+            "incoming_count": 0,
+            "outgoing_count": 0,
+            "incoming_volume": 0.0,
+            "outgoing_volume": 0.0,
+            "total_txs": 0,
+            "assets": set(),
+            "last_seen": None,
+            "vasp_label": None,
+        })
+        entry["total_txs"] += 1
+        entry["assets"].add(t.asset_symbol)
+        if direction == "incoming":
+            entry["incoming_count"] += 1
+            entry["incoming_volume"] += float(t.amount or 0.0)
+        else:
+            entry["outgoing_count"] += 1
+            entry["outgoing_volume"] += float(t.amount or 0.0)
+        if t.timestamp and (entry["last_seen"] is None or t.timestamp > entry["last_seen"]):
+            entry["last_seen"] = t.timestamp
+
+    rows = []
+    for cp, e in sorted(stats.items(), key=lambda kv: kv[1]["total_txs"], reverse=True)[:limit]:
+        lbl = labels.get(cp)
+        rows.append({
+            "address": e["address"],
+            "network": e["network"],
+            "incoming_count": e["incoming_count"],
+            "outgoing_count": e["outgoing_count"],
+            "incoming_volume": round(e["incoming_volume"], 6),
+            "outgoing_volume": round(e["outgoing_volume"], 6),
+            "total_txs": e["total_txs"],
+            "assets": sorted(e["assets"]),
+            "last_seen": e["last_seen"].isoformat() if e["last_seen"] else None,
+            "vasp_name": lbl.vasp.name if lbl and lbl.vasp else None,
+            "address_type": lbl.address_type if lbl else None,
+            "verification_status": lbl.verification_status if lbl else "UNKNOWN",
+        })
+
+    return {
+        "wallet_id": wallet.id,
+        "wallet_address": wallet.address,
+        "network": wallet.network,
+        "total_counterparties": len(stats),
+        "counterparties": rows,
+        "note": "Counterparty interaction does not establish shared ownership.",
+    }
+
+
+@router.get("/transactions/{transaction_id}")
+def get_transaction_detail(
+    transaction_id: int,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns full forensic detail and provenance for a single indexed transaction."""
+    t = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Transaction not found.")
+    return {
+        "id": t.id,
+        "transaction_hash": t.transaction_hash,
+        "log_index": t.log_index,
+        "network": t.network,
+        "chain_id": t.chain_id,
+        "block_number": t.block_number,
+        "timestamp": t.timestamp.isoformat() if t.timestamp else None,
+        "from_address": t.from_address,
+        "to_address": t.to_address,
+        "asset_symbol": t.asset_symbol,
+        "asset_contract": t.asset_contract,
+        "amount": t.amount,
+        "amount_raw": t.amount_raw,
+        "fee": t.fee,
+        "transaction_type": t.transaction_type,
+        "transaction_status": t.transaction_status,
+        "provider": t.provider,
+        "adapter_version": t.adapter_version,
+        "data_provenance": t.data_provenance,
+        "case_id": t.case_id,
+        "raw_data": t.raw_data,
+        "retrieved_at": t.retrieved_at.isoformat() if t.retrieved_at else None,
     }
 
 
