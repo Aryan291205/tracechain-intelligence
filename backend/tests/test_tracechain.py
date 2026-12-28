@@ -438,3 +438,69 @@ def test_celery_module_neo4j_sync_and_storage_traversal_guard(client):
     assert neo.json()["synced"] is False
     assert "networkx" in neo.json()["engine"]
 
+
+def test_live_bridge_parsers_and_persistence(client):
+    from app.cross_chain.live_bridge import (
+        parse_layerzero_message,
+        parse_wormhole_operation,
+        persist_bridge_correlations,
+    )
+    from app.core.database import SessionLocal
+
+    # LayerZero DELIVERED -> CONFIRMED with GUID + destination tx hash
+    lz_delivered = parse_layerzero_message({
+        "guid": "0xabc123",
+        "pathway": {
+            "srcEid": 30101, "dstEid": 30110, "nonce": 7,
+            "sender": {"chain": "ethereum", "name": "Stargate", "address": "0x1111"},
+            "receiver": {"chain": "arbitrum", "name": "Stargate", "address": "0x2222"},
+        },
+        "source": {"tx": {"txHash": "0xsrc_lz_001", "from": "0xaaa", "blockTimestamp": 1700000000}},
+        "destination": {"tx": {"txHash": "0xdst_lz_001", "blockTimestamp": 1700000060}},
+        "status": {"name": "DELIVERED"},
+        "transfers": [{"symbol": "USDT", "amount": "500.5"}],
+    })
+    assert lz_delivered["correlation_status"] == "CONFIRMED"
+    assert lz_delivered["data_provenance"] == "LIVE_BLOCKCHAIN"
+    assert lz_delivered["source_amount"] == 500.5
+
+    # LayerZero INFLIGHT -> PROBABLE (never falsely CONFIRMED without destination tx!)
+    lz_inflight = parse_layerzero_message({
+        "guid": "0xdef456",
+        "pathway": {"srcEid": 30101, "dstEid": 30109, "sender": {"chain": "ethereum"}, "receiver": {"chain": "polygon"}},
+        "source": {"tx": {"txHash": "0xsrc_lz_002", "from": "0xbbb"}},
+        "destination": {"tx": {}},
+        "status": {"name": "INFLIGHT"},
+    })
+    assert lz_inflight["correlation_status"] == "PROBABLE"
+
+    # Wormhole VAA with targetChain -> CONFIRMED
+    wh_done = parse_wormhole_operation({
+        "id": "2/0000emitter/42",
+        "emitterChain": 2,
+        "sourceChain": {"chainId": 2, "from": "0xaaa", "transaction": {"txHash": "0xwh_src_1"}, "timestamp": "2026-01-01T00:00:00Z"},
+        "targetChain": {"chainId": 1, "to": "SolAddr123", "transaction": {"txHash": "wh_dst_1"}, "timestamp": "2026-01-01T00:02:00Z"},
+        "data": {"symbol": "USDC", "tokenAmount": "1250"},
+    })
+    assert wh_done["correlation_status"] == "CONFIRMED"
+    assert wh_done["source_network"] == "ethereum"
+    assert wh_done["destination_network"] == "solana"
+
+    # Idempotent persistence check
+    db = SessionLocal()
+    try:
+        r1 = persist_bridge_correlations(db, [lz_delivered, wh_done])
+        db.commit()
+        r2 = persist_bridge_correlations(db, [lz_delivered, wh_done])
+        db.commit()
+        assert len(r1) == 2 and len(r2) == 2
+        assert r1[0].id == r2[0].id
+    finally:
+        db.close()
+
+    # Cross-chain GET now reflects newly persisted LIVE_BLOCKCHAIN correlations
+    tok = _login(client, "priya.sharma@i4c.gov.in.demo", "TraceChain@2026!")
+    cc = client.get("/api/v1/cross-chain", headers=_auth(tok))
+    assert cc.status_code == 200
+    assert any(c["protocol_message_id"] == "0xabc123" and c["correlation_status"] == "CONFIRMED" for c in cc.json()["correlations"])
+

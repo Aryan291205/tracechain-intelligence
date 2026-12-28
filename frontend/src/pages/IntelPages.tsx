@@ -87,9 +87,31 @@ export function VaspPage() {
 }
 
 export function CrossChainPage() {
+  const qc = useQueryClient();
+  const [txHash, setTxHash] = React.useState('');
+  const [lookupMsg, setLookupMsg] = React.useState('');
+  const [lookupErr, setLookupErr] = React.useState('');
+
   const { data } = useQuery({
     queryKey: ['cross-chain'],
     queryFn: async () => (await api.get('/cross-chain')).data,
+  });
+
+  const liveMut = useMutation({
+    mutationFn: async () => (await api.post('/cross-chain/correlate-live', { tx_hash: txHash.trim() })).data,
+    onSuccess: (res) => {
+      setLookupErr('');
+      if (res.found) {
+        setLookupMsg(`Found ${res.matches.length} live bridge record(s) across ${res.providers_checked.join(', ')}.`);
+        qc.invalidateQueries({ queryKey: ['cross-chain'] });
+      } else {
+        setLookupMsg(`No matching bridge message found (${res.status}).${res.errors?.length ? ` ${res.errors.join(' ')}` : ''}`);
+      }
+    },
+    onError: (e) => {
+      setLookupMsg('');
+      setLookupErr(formatError(e));
+    },
   });
 
   return (
@@ -99,6 +121,29 @@ export function CrossChainPage() {
         title="Cross-Chain Activity"
         subtitle="Track potential movement of funds across different blockchain networks."
       />
+
+      <div className="panel-card space-y-2.5 p-4">
+        <div className="text-xs font-semibold text-white">Live Bridge Transaction Lookup</div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="input-dark min-w-[260px] flex-1 font-mono text-xs"
+            placeholder="Paste LayerZero / Stargate or Wormhole source tx hash..."
+            value={txHash}
+            onChange={(e) => setTxHash(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn-primary text-xs"
+            disabled={liveMut.isPending || txHash.trim().length < 16}
+            onClick={() => liveMut.mutate()}
+          >
+            {liveMut.isPending ? 'Checking...' : 'Trace Bridge'}
+          </button>
+        </div>
+        {lookupMsg && <NoticeBox tone="cyan">{lookupMsg}</NoticeBox>}
+        {lookupErr && <NoticeBox tone="red">{lookupErr}</NoticeBox>}
+      </div>
+
       {data && <NoticeBox tone="amber">{data.methodology_note}</NoticeBox>}
       <div className="grid grid-cols-3 gap-3">
         <div className="panel-card p-3.5"><div className="text-xs text-slate-400">Confirmed</div><div className="text-2xl font-bold text-emerald-400">{data?.confirmed ?? 0}</div></div>

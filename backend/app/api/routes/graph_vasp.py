@@ -6,8 +6,10 @@ from app.api.deps import get_current_user
 from app.attribution.engine import attribute_wallet_to_vasps
 from app.blockchain.registry import get_adapter_registry
 from app.core.database import get_db
-from app.core.permissions import UserRole, require_roles
+from pydantic import BaseModel, Field
+from app.core.permissions import UserRole, assert_case_access, require_roles
 from app.cross_chain.engine import analyze_cross_chain_correlations
+from app.cross_chain.live_bridge import correlate_live_bridge_tx, persist_bridge_correlations
 from app.evidence.audit import append_audit_event
 from app.graph_engine.engine import neo4j_status, trace_fund_flow
 from app.graph_engine.live_tracer import run_recursive_live_crawl
@@ -280,6 +282,57 @@ def get_cross_chain(
     db: Session = Depends(get_db),
 ):
     return analyze_cross_chain_correlations(db, case_id=case_id, address=address)
+
+
+class LiveBridgeLookupRequest(BaseModel):
+    tx_hash: str = Field(..., min_length=16, max_length=128)
+    case_id: int | None = None
+
+
+@router.post("/cross-chain/correlate-live")
+async def correlate_bridge_live(
+    body: LiveBridgeLookupRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR, UserRole.INVESTIGATOR, UserRole.FORENSIC_ANALYST])
+    if body.case_id is not None:
+        assert_case_access(db, user, body.case_id, write=True)
+
+    res = await correlate_live_bridge_tx(body.tx_hash)
+    persisted_count = 0
+    if res["matches"]:
+        rows = persist_bridge_correlations(db, res["matches"], case_id=body.case_id)
+        persisted_count = len(rows)
+        db.commit()
+
+    append_audit_event(
+        db,
+        action="CROSS_CHAIN_LIVE_LOOKUP",
+        actor_id=user.id,
+        actor_email=user.email,
+        case_id=body.case_id,
+        resource_type="cross_chain",
+        resource_id=body.tx_hash.strip(),
+        event_data={"status": res["status"], "matches": len(res["matches"]), "persisted": persisted_count},
+        commit=True,
+    )
+    return {
+        "found": res["found"],
+        "status": res["status"],
+        "tx_hash": res["tx_hash"],
+        "persisted_count": persisted_count,
+        "providers_checked": res["providers_checked"],
+        "errors": res["errors"],
+        "matches": [
+            {
+                **m,
+                "source_timestamp": m["source_timestamp"].isoformat() if m["source_timestamp"] else None,
+                "destination_timestamp": m["destination_timestamp"].isoformat() if m["destination_timestamp"] else None,
+            }
+            for m in res["matches"]
+        ],
+    }
 
 
 @router.post("/correlations/analyze")
