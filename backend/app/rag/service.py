@@ -209,11 +209,11 @@ async def run_investigation_assistant(
     )
     sys_prompt = prompt_bundle["system_prompt"]
 
-    # Multi-provider LLM dispatch (OpenAI / Gemini / Ollama local private LLM / Grounded fallback)
+    # Multi-provider LLM dispatch with automatic failover (Gemini -> Groq -> OpenAI -> Ollama -> Grounded fallback)
     llm_used = "local_grounded_adaptive_fallback"
     provider_note = (
         "No external LLM API key or Ollama server configured — using adaptive multi-perspective grounded synthesizer. "
-        "Set LLM_PROVIDER=openai|gemini|ollama in .env for full generative reasoning."
+        "Set GEMINI_API_KEY / GROQ_API_KEY / LLM_PROVIDER in .env for full generative reasoning."
     )
     context_text = (
         "STRUCTURED CASE & ON-CHAIN FACTS:\n" + ("\n".join(structured_facts[:25]) or "(None)")
@@ -222,31 +222,56 @@ async def run_investigation_assistant(
     )
 
     prov = settings.LLM_PROVIDER.lower()
-    try:
-        if prov == "openai" and settings.LLM_API_KEY:
-            answer = await _call_openai_compat(settings, sys_prompt, context_text, safe_q)
-            llm_used = f"openai:{settings.LLM_MODEL}"
-            provider_note = "Generated via configured OpenAI-compatible LLM using dynamic case-adaptive system prompt."
-        elif prov == "gemini" and settings.LLM_API_KEY:
-            answer = await _call_gemini(settings, sys_prompt, context_text, safe_q)
-            llm_used = f"gemini:{settings.LLM_MODEL}"
-            provider_note = "Generated via Google Gemini API using dynamic case-adaptive system prompt."
-        elif prov == "ollama":
-            answer = await _call_ollama(settings, sys_prompt, context_text, safe_q)
-            llm_used = f"ollama_private:{settings.LLM_MODEL}"
-            provider_note = "Generated via private local Ollama LLM (zero data leaves agency network)."
-        else:
-            answer = _adaptive_local_synthesizer(
-                mode=prompt_bundle["mode"],
-                case_obj=case_obj,
-                facts=structured_facts,
-                citations=citations,
-                attrs=attrs_list,
-                links=links_list,
-                mls=mls_list,
-                wallets=wallets_list,
-            )
-    except Exception as exc:
+    attempts: List[tuple] = []
+    if prov == "auto":
+        if settings.GEMINI_API_KEY:
+            attempts.append(("gemini", settings.GEMINI_API_KEY, settings.GEMINI_MODEL))
+        if settings.GROQ_API_KEY:
+            attempts.append(("groq", settings.GROQ_API_KEY, settings.GROQ_MODEL))
+        if settings.LLM_API_KEY:
+            attempts.append(("openai", settings.LLM_API_KEY, settings.LLM_MODEL))
+    elif prov == "gemini":
+        attempts.append(("gemini", settings.GEMINI_API_KEY or settings.LLM_API_KEY, settings.GEMINI_MODEL or settings.LLM_MODEL))
+        if settings.GROQ_API_KEY:
+            attempts.append(("groq", settings.GROQ_API_KEY, settings.GROQ_MODEL))
+    elif prov == "groq":
+        attempts.append(("groq", settings.GROQ_API_KEY or settings.LLM_API_KEY, settings.GROQ_MODEL or settings.LLM_MODEL))
+        if settings.GEMINI_API_KEY:
+            attempts.append(("gemini", settings.GEMINI_API_KEY, settings.GEMINI_MODEL))
+    elif prov == "openai" and settings.LLM_API_KEY:
+        attempts.append(("openai", settings.LLM_API_KEY, settings.LLM_MODEL))
+    elif prov == "ollama":
+        attempts.append(("ollama", "", settings.LLM_MODEL))
+
+    answer = None
+    failures: List[str] = []
+    for p_name, p_key, p_model in attempts:
+        try:
+            if p_name == "gemini":
+                answer = await _call_gemini_key(p_key, p_model, sys_prompt, context_text, safe_q)
+                llm_used = f"gemini:{p_model}"
+                provider_note = "Generated via Google Gemini API using dynamic case-adaptive system prompt."
+            elif p_name == "groq":
+                answer = await _call_groq_key(p_key, p_model, sys_prompt, context_text, safe_q)
+                llm_used = f"groq:{p_model}"
+                provider_note = (
+                    "Generated via Groq Llama API (automatic failover from Gemini)."
+                    if failures else "Generated via Groq Llama API using dynamic case-adaptive system prompt."
+                )
+            elif p_name == "openai":
+                answer = await _call_openai_compat(settings, sys_prompt, context_text, safe_q)
+                llm_used = f"openai:{p_model}"
+                provider_note = "Generated via configured OpenAI-compatible LLM using dynamic case-adaptive system prompt."
+            elif p_name == "ollama":
+                answer = await _call_ollama(settings, sys_prompt, context_text, safe_q)
+                llm_used = f"ollama_private:{p_model}"
+                provider_note = "Generated via private local Ollama LLM (zero data leaves agency network)."
+            if answer:
+                break
+        except Exception as exc:
+            failures.append(f"{p_name}: {str(exc)[:100]}")
+
+    if not answer:
         answer = _adaptive_local_synthesizer(
             mode=prompt_bundle["mode"],
             case_obj=case_obj,
@@ -257,7 +282,8 @@ async def run_investigation_assistant(
             mls=mls_list,
             wallets=wallets_list,
         )
-        provider_note = f"Configured provider '{prov}' unavailable ({str(exc)[:120]}); fell back cleanly to adaptive grounded synthesizer."
+        if failures:
+            provider_note = f"External LLM unavailable ({'; '.join(failures)}); fell back cleanly to adaptive grounded synthesizer."
 
     if injection_flagged:
         answer = (
@@ -369,12 +395,13 @@ async def _call_openai_compat(settings, sys_prompt: str, context: str, question:
         return resp.json()["choices"][0]["message"]["content"]
 
 
-async def _call_gemini(settings, sys_prompt: str, context: str, question: str) -> str:
-    model = settings.LLM_MODEL or "gemini-2.0-flash"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={settings.LLM_API_KEY}"
+async def _call_gemini_key(api_key: str, model: str, sys_prompt: str, context: str, question: str) -> str:
+    m = (model or "gemini-3-flash-preview").replace("models/", "")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
     async with httpx.AsyncClient(timeout=25) as client:
         resp = await client.post(
             url,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             json={
                 "system_instruction": {"parts": [{"text": sys_prompt}]},
                 "contents": [{"role": "user", "parts": [{"text": f"CONTEXT:\n{context}\n\nREQUEST: {question}"}]}],
@@ -383,6 +410,25 @@ async def _call_gemini(settings, sys_prompt: str, context: str, question: str) -
         )
         resp.raise_for_status()
         return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+
+async def _call_groq_key(api_key: str, model: str, sys_prompt: str, context: str, question: str) -> str:
+    m = model or "openai/gpt-oss-120b"
+    async with httpx.AsyncClient(timeout=25) as client:
+        resp = await client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={
+                "model": m,
+                "temperature": 0.25,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": f"CONTEXT:\n{context}\n\nREQUEST: {question}"},
+                ],
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"]
 
 
 async def _call_ollama(settings, sys_prompt: str, context: str, question: str) -> str:

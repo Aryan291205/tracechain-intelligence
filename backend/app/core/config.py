@@ -82,10 +82,14 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_MB: int = 15
 
     # LLM & RAG
-    LLM_PROVIDER: str = "local_grounded"  # local_grounded | openai | gemini | ollama
+    LLM_PROVIDER: str = "auto"  # auto (gemini->groq->local) | local_grounded | gemini | groq | openai | ollama
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gpt-4o-mini"
     LLM_BASE_URL: str = ""
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3-flash-preview"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     RAG_EMBEDDING_BACKEND: str = "tfidf"
     SENTENCE_TRANSFORMER_MODEL: str = "all-MiniLM-L6-v2"
