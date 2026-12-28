@@ -30,8 +30,65 @@ FRAUD_KEYWORDS = {
 }
 
 
+_OCR_ENGINE = None
+
+
+def _get_ocr_engine():
+    """Lazily initializes offline RapidOCR (PaddleOCR ONNX) — zero external network or PII leakage."""
+    global _OCR_ENGINE
+    if _OCR_ENGINE is False:
+        return None
+    if _OCR_ENGINE is None:
+        try:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore
+
+            _OCR_ENGINE = RapidOCR()
+        except Exception:
+            _OCR_ENGINE = False
+            return None
+    return _OCR_ENGINE
+
+
+def _run_ocr_on_image_bytes(image_bytes: bytes) -> str:
+    """Runs offline OCR on PNG/JPG image bytes and returns recognized text."""
+    engine = _get_ocr_engine()
+    if engine is None:
+        return ""
+    result, _elapsed = engine(image_bytes)
+    if not result:
+        return ""
+    return "\n".join(str(line[1]).strip() for line in result if len(line) >= 2 and str(line[1]).strip())
+
+
+def _ocr_scanned_pdf(data: bytes, max_pages: int = 8) -> Tuple[str, List[Dict[str, Any]], bool]:
+    """Renders scanned PDF pages via pypdfium2 and runs offline RapidOCR per page."""
+    engine = _get_ocr_engine()
+    if engine is None:
+        return "", [], False
+    try:
+        import pypdfium2 as pdfium  # type: ignore
+
+        pdf = pdfium.PdfDocument(data)
+        pages: List[Dict[str, Any]] = []
+        parts: List[str] = []
+        n = min(len(pdf), max_pages)
+        for i in range(n):
+            page = pdf[i]
+            bitmap = page.render(scale=2.0)
+            pil_img = bitmap.to_pil()
+            buf = io.BytesIO()
+            pil_img.save(buf, format="PNG")
+            txt = _run_ocr_on_image_bytes(buf.getvalue())
+            pages.append({"page": i + 1, "text": txt})
+            if txt:
+                parts.append(txt)
+        return "\n\n".join(parts), pages, bool(parts)
+    except Exception:
+        return "", [], False
+
+
 def extract_text_from_file(data: bytes, ext: str) -> Tuple[str, List[Dict[str, Any]], bool, str]:
-    """Extracts text preserving page references. Returns (full_text, pages, ocr_used, notice)."""
+    """Extracts text preserving page references, using offline RapidOCR for images & scanned PDFs."""
     pages: List[Dict[str, Any]] = []
     if ext == ".txt" or ext == ".json":
         text = data.decode("utf-8", errors="replace")
@@ -46,10 +103,13 @@ def extract_text_from_file(data: bytes, ext: str) -> Tuple[str, List[Dict[str, A
             pages.append({"page": idx, "text": t})
             parts.append(t)
         full = "\n\n".join(parts)
-        notice = ""
-        if not full.strip():
-            notice = "PDF contains no selectable text (likely scanned). Configure Tesseract/PaddleOCR for automatic OCR."
-        return full, pages, False, notice
+        if full.strip():
+            return full, pages, False, ""
+        # Scanned image-only PDF: fall back to offline RapidOCR
+        ocr_text, ocr_pages, ok = _ocr_scanned_pdf(data)
+        if ok:
+            return ocr_text, ocr_pages, True, "Extracted via offline OCR (PaddleOCR ONNX) from scanned PDF."
+        return "", pages, False, "PDF contains no selectable text and OCR could not detect text."
 
     if ext == ".docx":
         doc = DocxDocument(io.BytesIO(data))
@@ -58,12 +118,13 @@ def extract_text_from_file(data: bytes, ext: str) -> Tuple[str, List[Dict[str, A
         return text, pages, False, ""
 
     if ext in (".png", ".jpg", ".jpeg"):
-        return (
-            "",
-            [],
-            False,
-            "Image OCR requires local Tesseract or PaddleOCR binary (not installed on this host). Enter or paste transcript text for extraction.",
-        )
+        ocr_text = _run_ocr_on_image_bytes(data)
+        if ocr_text.strip():
+            pages.append({"page": 1, "text": ocr_text})
+            return ocr_text, pages, True, "Extracted via offline OCR (PaddleOCR ONNX)."
+        if _get_ocr_engine() is None:
+            return "", [], False, "Offline OCR engine is unavailable. Install rapidocr-onnxruntime."
+        return "", [], True, "OCR ran successfully but no readable text was detected in the image."
 
     return "", [], False, f"Unsupported extension '{ext}' for text extraction."
 

@@ -504,3 +504,33 @@ def test_live_bridge_parsers_and_persistence(client):
     assert cc.status_code == 200
     assert any(c["protocol_message_id"] == "0xabc123" and c["correlation_status"] == "CONFIRMED" for c in cc.json()["correlations"])
 
+
+def test_offline_ocr_and_hybrid_rag_citations(client):
+    import io
+    from PIL import Image, ImageDraw
+    from app.nlp.extractor import extract_text_from_file
+
+    # Create simple complaint PNG and verify offline OCR extracts readable text
+    img = Image.new("RGB", (620, 120), "white")
+    draw = ImageDraw.Draw(img)
+    draw.text((20, 40), "NCRP Ref NCRP-2026-554433", fill="black")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+
+    text, _pages, ocr_used, _notice = extract_text_from_file(buf.getvalue(), ".png")
+    assert ocr_used is True
+    assert "NCRP" in text.upper() or "554433" in text
+
+    # Broad summary query on Case 1 MUST now return relevant hybrid RAG citations
+    tok = _login(client, "priya.sharma@i4c.gov.in.demo", "TraceChain@2026!")
+    c1 = next(c for c in client.get("/api/v1/cases", headers=_auth(tok)).json()["cases"] if c["case_reference"] == "TRC-2026-INV001")
+    r = client.post("/api/v1/ai/assistant", json={
+        "question": "Summarize the fund movement, linked wallets, and nearest exchange match for this case.",
+        "case_id": c1["id"],
+        "mode": "investigation_summary",
+    }, headers=_auth(tok))
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["citations"]) >= 1
+    assert body["citations"][0]["retrieval_method"] in ("hybrid_tfidf_ngram", "sentence_transformers")
+

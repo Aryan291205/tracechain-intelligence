@@ -73,14 +73,43 @@ def chunk_and_index_document(
     return count
 
 
+MODE_QUERY_HINTS = {
+    "qa": "investigation procedure wallet attribution evidence",
+    "investigation_summary": "investigation evidence fund flow VASP attribution report",
+    "alternative_hypotheses": "uncertainty ownership attribution limitation hot wallet false positive",
+    "vasp_disclosure_draft": "VASP exchange lawful disclosure KYC customer identity procedure",
+    "sahyog_notice_draft": "SAHYOG section 79(3)(b) IT Act intermediary notice NCRP",
+    "next_steps_plan": "evidence preservation tracing attribution investigation workflow",
+}
+
+_ST_MODEL = None
+
+
+def _dense_scores(corpus: List[str], query: str, model_name: str):
+    """Optional dense semantic scoring via Sentence Transformers when enabled & installed."""
+    global _ST_MODEL
+    try:
+        from sentence_transformers import SentenceTransformer  # type: ignore
+
+        if _ST_MODEL is None:
+            _ST_MODEL = SentenceTransformer(model_name)
+        embs = _ST_MODEL.encode(corpus + [query], normalize_embeddings=True)
+        return (embs[:-1] @ embs[-1]).tolist()
+    except Exception:
+        return None
+
+
 def retrieve_authorized_chunks(
     db: Session,
     user,
     query: str,
     case_id: Optional[int] = None,
     top_k: int = 5,
+    mode: str = "qa",
+    extra_context: str = "",
 ) -> List[Dict[str, Any]]:
-    """Enforces ABAC strictly BEFORE similarity search — zero cross-case RAG leakage."""
+    """ABAC-first hybrid semantic retrieval: optional dense embeddings, or word+char n-gram TF-IDF + case expansion."""
+    settings = get_settings()
     accessible = get_accessible_case_ids(db, user)
     q = db.query(DocumentChunk)
     if case_id is not None:
@@ -100,18 +129,44 @@ def retrieve_authorized_chunks(
     if not chunks:
         return []
 
-    corpus = [c.chunk_text for c in chunks]
-    vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
-    try:
-        mat = vectorizer.fit_transform(corpus + [query])
-        sims = cosine_similarity(mat[-1], mat[:-1]).flatten()
-    except ValueError:
-        return []
+    # Index title + section + body so metadata headers boost recall
+    corpus = [f"{c.document_title} {c.section} {c.chunk_text}" for c in chunks]
+    mode_hint = MODE_QUERY_HINTS.get(mode, "")
+    expanded_query = " ".join(p for p in [query, mode_hint, extra_context] if p and p.strip())
 
-    ranked = sorted(enumerate(sims), key=lambda x: x[1], reverse=True)
+    retrieval_method = "hybrid_tfidf_ngram"
+    scores = None
+    if settings.RAG_EMBEDDING_BACKEND == "sentence_transformers":
+        scores = _dense_scores(corpus, expanded_query, settings.SENTENCE_TRANSFORMER_MODEL)
+        if scores is not None:
+            retrieval_method = "sentence_transformers"
+
+    if scores is None:
+        try:
+            word_vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)
+            w_mat = word_vec.fit_transform(corpus + [expanded_query])
+            w_sims = cosine_similarity(w_mat[-1], w_mat[:-1]).flatten()
+
+            char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
+            c_mat = char_vec.fit_transform(corpus + [expanded_query])
+            c_sims = cosine_similarity(c_mat[-1], c_mat[:-1]).flatten()
+
+            raw_scores = 0.68 * w_sims + 0.32 * c_sims
+            scores = [float(s) for s in raw_scores]
+        except ValueError:
+            return []
+
+    # Boost chunks belonging directly to the active case so case complaints always surface
+    adjusted = []
+    for idx, base in enumerate(scores):
+        c = chunks[idx]
+        boost = 0.14 if (case_id is not None and c.case_id == case_id) else 0.0
+        adjusted.append((idx, base + boost))
+
+    ranked = sorted(adjusted, key=lambda x: x[1], reverse=True)
     results = []
     for idx, score in ranked[:top_k]:
-        if score <= 0.02:
+        if score <= 0.015:
             continue
         c = chunks[idx]
         results.append({
@@ -123,6 +178,7 @@ def retrieve_authorized_chunks(
             "access_scope": c.access_scope,
             "case_id": c.case_id,
             "relevance_score": round(float(score), 4),
+            "retrieval_method": retrieval_method,
             "passage": c.chunk_text[:450],
         })
     return results
@@ -145,7 +201,16 @@ async def run_investigation_assistant(
     safe_q = _neutralize_injection(question)
     injection_flagged = safe_q != question
 
-    citations = retrieve_authorized_chunks(db, user, safe_q, case_id=case_id, top_k=5)
+    # Pass active case metadata (ABAC-checked) to expand hybrid retrieval for better citation recall
+    extra_ctx = ""
+    if case_id is not None:
+        _acc = get_accessible_case_ids(db, user)
+        if _acc is None or case_id in _acc:
+            _c = db.query(InvestigationCase.fraud_category, InvestigationCase.title).filter(InvestigationCase.id == case_id).first()
+            if _c:
+                extra_ctx = f"{_c.fraud_category or ''} {_c.title or ''}"
+
+    citations = retrieve_authorized_chunks(db, user, safe_q, case_id=case_id, top_k=5, mode=mode, extra_context=extra_ctx)
 
     structured_facts: List[str] = []
     tx_refs: List[str] = []
