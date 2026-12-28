@@ -178,6 +178,10 @@ export function IntegrationsPage() {
 
 export function SecurityAuditPage() {
   const [chainRes, setChainRes] = useState<any>(null);
+  const [cryptoInput, setCryptoInput] = useState('Confidential LEA disclosure package ref TRC-2026-INV001');
+  const [envelope, setEnvelope] = useState<any>(null);
+  const [decrypted, setDecrypted] = useState<any>(null);
+  const [cryptoErr, setCryptoErr] = useState('');
   const { data: events, error } = useQuery({
     queryKey: ['audit-events'],
     queryFn: async () => (await api.get('/audit/events', { params: { limit: 60 } })).data,
@@ -186,10 +190,26 @@ export function SecurityAuditPage() {
     queryKey: ['sys-status'],
     queryFn: async () => (await api.get('/admin/system-status')).data,
   });
+  const { data: pubKeys } = useQuery({
+    queryKey: ['security-pub-keys'],
+    queryFn: async () => (await api.get('/security/public-keys')).data,
+  });
 
   const verifyMut = useMutation({
     mutationFn: async () => (await api.post('/audit/verify')).data,
     onSuccess: (d) => setChainRes(d),
+  });
+
+  const encryptMut = useMutation({
+    mutationFn: async () => (await api.post('/security/envelope/encrypt', { plaintext: cryptoInput })).data,
+    onSuccess: (d) => { setEnvelope(d.envelope); setDecrypted(null); setCryptoErr(''); },
+    onError: (e) => setCryptoErr(formatError(e)),
+  });
+
+  const decryptMut = useMutation({
+    mutationFn: async () => (await api.post('/security/envelope/decrypt', { envelope })).data,
+    onSuccess: (d) => { setDecrypted(d); setCryptoErr(''); },
+    onError: (e) => setCryptoErr(formatError(e)),
   });
 
   return (
@@ -217,6 +237,41 @@ export function SecurityAuditPage() {
           <div className="panel-card p-3"><div className="text-slate-500">DB Engine</div><div className="mt-0.5 font-mono text-white">{sysStatus.database_url_scheme}</div></div>
           <div className="panel-card p-3"><div className="text-slate-500">Storage Vault</div><div className="mt-0.5 font-mono text-white">{sysStatus.storage_backend}</div></div>
           <div className="panel-card p-3"><div className="text-slate-500">Graph Engine</div><div className="mt-0.5 font-mono text-cyan-300">{sysStatus.graph_engine.engine}</div></div>
+        </div>
+      )}
+
+      {pubKeys && (
+        <div className="panel-card space-y-3 border-cyan-500/30 p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-white">Asymmetric Keys &amp; Hybrid Encryption (X25519 + HKDF-SHA256 + AES-256-GCM + Ed25519)</span>
+            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-emerald-300">Key source: {pubKeys.key_source}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded bg-obsidian/70 p-2.5">
+              <div className="text-slate-400">Ed25519 Signing Public Key • SHA-256 FP: <span className="font-mono text-emerald-400">{pubKeys.signing_keypair.sha256_fingerprint}</span></div>
+              <div className="mt-1 break-all font-mono text-[10px] text-cyan-300">{pubKeys.signing_keypair.public_key_hex}</div>
+            </div>
+            <div className="rounded bg-obsidian/70 p-2.5">
+              <div className="text-slate-400">X25519 Encryption Public Key • SHA-256 FP: <span className="font-mono text-emerald-400">{pubKeys.encryption_keypair.sha256_fingerprint}</span></div>
+              <div className="mt-1 break-all font-mono text-[10px] text-cyan-300">{pubKeys.encryption_keypair.public_key_hex}</div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input className="input-dark flex-1 text-xs" value={cryptoInput} onChange={(e) => setCryptoInput(e.target.value)} />
+            <button className="btn-primary text-xs" onClick={() => encryptMut.mutate()}>Encrypt (Public Key)</button>
+            <button className="btn-secondary text-xs" onClick={() => decryptMut.mutate()} disabled={!envelope}>Decrypt (Private Key)</button>
+          </div>
+          {cryptoErr && <NoticeBox tone="red">{cryptoErr}</NoticeBox>}
+          {envelope && (
+            <pre className="max-h-36 overflow-auto rounded bg-obsidian p-2.5 font-mono text-[10px] text-amber-200">
+              {JSON.stringify(envelope, null, 2)}
+            </pre>
+          )}
+          {decrypted && (
+            <NoticeBox tone="green">
+              <strong>Decrypted &amp; Verified ({decrypted.signature_status} | SHA-256 Verified):</strong> {decrypted.plaintext}
+            </NoticeBox>
+          )}
         </div>
       )}
 

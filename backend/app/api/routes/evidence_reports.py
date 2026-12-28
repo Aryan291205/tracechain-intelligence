@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime, timezone
 
+from typing import Any, Dict, Optional
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -238,6 +241,78 @@ def list_audit_events(limit: int = 100, user: User = Depends(get_current_user), 
 def run_audit_verify(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR, UserRole.AUDITOR, UserRole.INVESTIGATOR])
     return verify_audit_chain(db)
+
+
+class EnvelopeEncryptRequest(BaseModel):
+    plaintext: str = Field(..., min_length=1, max_length=20000)
+    recipient_public_key_hex: Optional[str] = None
+
+
+class EnvelopeDecryptRequest(BaseModel):
+    envelope: Dict[str, Any]
+
+
+class VerifySignatureRequest(BaseModel):
+    manifest: Dict[str, Any]
+    signature_b64: str
+
+
+@router.get("/security/public-keys")
+def get_public_keys(_user: User = Depends(get_current_user)):
+    """Publishes Ed25519 signing & X25519 encryption public keys + SHA-256 fingerprints (never private keys)."""
+    return get_crypto_manager().public_key_bundle()
+
+
+@router.post("/security/envelope/encrypt")
+def encrypt_envelope(body: EnvelopeEncryptRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Hybrid public-key encryption: Ephemeral X25519 ECDH -> HKDF-SHA256 -> AES-256-GCM + Ed25519 signature."""
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR, UserRole.INVESTIGATOR, UserRole.FORENSIC_ANALYST])
+    crypto = get_crypto_manager()
+    try:
+        envelope = crypto.seal_for_public_key(body.plaintext.encode("utf-8"), body.recipient_public_key_hex)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Public-key encryption failed: {exc}")
+    append_audit_event(
+        db, action="CRYPTO_ENVELOPE_ENCRYPTED", actor_id=user.id, actor_email=user.email,
+        resource_type="crypto", resource_id=envelope["recipient_fingerprint"],
+        event_data={"scheme": envelope["scheme"], "plaintext_sha256": envelope["plaintext_sha256"]},
+        commit=True,
+    )
+    return {"envelope": envelope}
+
+
+@router.post("/security/envelope/decrypt")
+def decrypt_envelope(body: EnvelopeDecryptRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Decrypts an X25519 envelope using the server's private key and verifies Ed25519 signature + SHA-256."""
+    require_roles(user.role, [UserRole.SYSTEM_ADMIN, UserRole.SENIOR_INVESTIGATOR, UserRole.INVESTIGATOR, UserRole.FORENSIC_ANALYST])
+    crypto = get_crypto_manager()
+    try:
+        plaintext_bytes, sig_ok = crypto.open_with_private_key(body.envelope)
+    except Exception as exc:
+        append_audit_event(
+            db, action="CRYPTO_ENVELOPE_DECRYPT_FAILED", actor_id=user.id, actor_email=user.email,
+            resource_type="crypto", event_data={"error": str(exc)[:180]}, commit=True,
+        )
+        raise HTTPException(status_code=400, detail=str(exc))
+    append_audit_event(
+        db, action="CRYPTO_ENVELOPE_DECRYPTED", actor_id=user.id, actor_email=user.email,
+        resource_type="crypto", event_data={"signature_valid": sig_ok}, commit=True,
+    )
+    return {
+        "plaintext": plaintext_bytes.decode("utf-8"),
+        "sha256_verified": True,
+        "signature_status": "SIGNATURE VALID" if sig_ok else "SIGNATURE INVALID",
+    }
+
+
+@router.post("/security/verify-signature")
+def verify_signature(body: VerifySignatureRequest, _user: User = Depends(get_current_user)):
+    ok = get_crypto_manager().verify_manifest(body.manifest, body.signature_b64)
+    return {
+        "valid": ok,
+        "status": "SIGNATURE VALID" if ok else "SIGNATURE INVALID",
+        "signing_key_fingerprint": get_crypto_manager().key_fingerprint,
+    }
 
 
 @router.get("/reports")

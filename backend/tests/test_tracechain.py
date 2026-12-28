@@ -289,3 +289,41 @@ def test_public_intel_tagpack_and_live_crawl_auto_stop(client):
     assert data["crawl_summary"]["stopped_at_known_entities"] >= 1
     assert len(data["freeze_review_candidates"]) >= 1
 
+
+def test_x25519_hkdf_sha256_envelope_and_encrypted_db_fields(client):
+    tok = _login(client, "priya.sharma@i4c.gov.in.demo", "TraceChain@2026!")
+
+    # Public keys bundle exposes ONLY public keys (never private key material)
+    pk = client.get("/api/v1/security/public-keys", headers=_auth(tok))
+    assert pk.status_code == 200
+    bundle = pk.json()
+    assert bundle["signing_keypair"]["algorithm"] == "Ed25519"
+    assert "X25519" in bundle["encryption_keypair"]["algorithm"]
+    assert "private" not in str(bundle["signing_keypair"]).lower()
+
+    # Hybrid public-key encryption -> private-key decryption roundtrip
+    msg = "Classified VASP lawful disclosure ref TRC-2026-INV001"
+    enc = client.post("/api/v1/security/envelope/encrypt", json={"plaintext": msg}, headers=_auth(tok))
+    assert enc.status_code == 200
+    env = enc.json()["envelope"]
+    assert env["scheme"] == "X25519-HKDF-SHA256-AES-256-GCM"
+
+    dec = client.post("/api/v1/security/envelope/decrypt", json={"envelope": env}, headers=_auth(tok))
+    assert dec.status_code == 200
+    assert dec.json()["plaintext"] == msg
+    assert dec.json()["sha256_verified"] is True
+    assert dec.json()["signature_status"] == "SIGNATURE VALID"
+
+    # Tampered SHA-256 digest MUST fail decryption verification
+    tampered = dict(env)
+    tampered["plaintext_sha256"] = "0" * 64
+    bad_dec = client.post("/api/v1/security/envelope/decrypt", json={"envelope": tampered}, headers=_auth(tok))
+    assert bad_dec.status_code == 400
+
+    # Encrypted DB field helper roundtrip
+    crypto = get_crypto_manager()
+    stored_field = crypto.encrypt_field("JBSWY3DPEHPK3PXP")
+    assert stored_field.startswith("enc:v1:")
+    assert "JBSWY3DPEHPK3PXP" not in stored_field
+    assert crypto.decrypt_field(stored_field) == "JBSWY3DPEHPK3PXP"
+

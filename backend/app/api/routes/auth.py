@@ -16,6 +16,7 @@ from app.core.security import (
     verify_password,
     verify_totp_code,
 )
+from app.cryptography.vault import get_crypto_manager
 from app.evidence.audit import append_audit_event
 from app.models.entities import RefreshToken, User
 from app.schemas import LoginRequest, MFAVerifyRequest, RefreshRequest, UserCreateRequest, UserUpdateRequest
@@ -72,7 +73,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     if user.mfa_enabled:
         if not body.totp_code:
             return {"mfa_required": True, "message": "Enter the 6-digit TOTP code from your authenticator app."}
-        if not verify_totp_code(user.mfa_secret or "", body.totp_code):
+        if not verify_totp_code(get_crypto_manager().decrypt_field(user.mfa_secret or ""), body.totp_code):
             append_audit_event(
                 db, action="AUTH_MFA_FAILED", actor_id=user.id, actor_email=user.email, commit=True
             )
@@ -157,18 +158,20 @@ def me(user: User = Depends(get_current_user)):
 @router.post("/auth/mfa/setup")
 def setup_mfa(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     secret = generate_totp_secret()
-    user.mfa_secret = secret
+    user.mfa_secret = get_crypto_manager().encrypt_field(secret)
     db.commit()
     return {
         "secret": secret,
         "provisioning_uri": get_totp_uri(secret, user.email),
+        "storage_encryption": "AES-256-GCM",
         "message": "Scan this URI in an authenticator app, then verify with POST /auth/mfa/enable.",
     }
 
 
 @router.post("/auth/mfa/enable")
 def enable_mfa(body: MFAVerifyRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not user.mfa_secret or not verify_totp_code(user.mfa_secret, body.totp_code):
+    plain_secret = get_crypto_manager().decrypt_field(user.mfa_secret or "")
+    if not plain_secret or not verify_totp_code(plain_secret, body.totp_code):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid TOTP verification code.")
     user.mfa_enabled = True
     append_audit_event(db, action="AUTH_MFA_ENABLED", actor_id=user.id, actor_email=user.email, commit=True)
