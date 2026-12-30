@@ -68,13 +68,13 @@ export function ProvenanceBadge({ value }: { value?: string }) {
 export function StatusBadge({ status }: { status?: string }) {
   const s = (status || '').toUpperCase();
   const label = PRETTY_LABELS[s] || s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) || 'Unknown';
-  if (['VERIFIED', 'INTEGRITY VERIFIED', 'SIGNATURE VALID', 'AUDIT CHAIN VALID', 'CONFIRMED', 'COMPLETED', 'CONNECTED', 'APPROVED_SIMULATED'].includes(s)) {
+  if (['VERIFIED', 'INTEGRITY VERIFIED', 'SIGNATURE VALID', 'AUDIT CHAIN VALID', 'ANCHORED ON-CHAIN', 'CONFIRMED', 'COMPLETED', 'CONNECTED', 'APPROVED_SIMULATED'].includes(s)) {
     return <Badge label={label} tone="green" />;
   }
   if (['STRONGLY_SUPPORTED', 'UNDER_INVESTIGATION', 'ACTIVE', 'OK', 'SYNCED_DEMO', 'LIVE HTTP SANDBOX', 'CALLBACK_SENT', 'DISPATCHED_SANDBOX', 'DISPATCHED_LIVE'].includes(s)) {
     return <Badge label={label} tone="cyan" />;
   }
-  if (['PROBABLE', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'DEMO MODE', 'ELEVATED', 'HIGH', 'DRAFT', 'EXTRACTED_PENDING_CONFIRMATION', 'CONFIGURATION REQUIRED'].includes(s)) {
+  if (['PROBABLE', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'NOT YET ANCHORED', 'DEMO MODE', 'ELEVATED', 'HIGH', 'DRAFT', 'EXTRACTED_PENDING_CONFIRMATION', 'CONFIGURATION REQUIRED'].includes(s)) {
     return <Badge label={label} tone="amber" />;
   }
   if (['CRITICAL', 'HIGH_REVIEW_PRIORITY', 'INTEGRITY CHECK FAILED', 'SIGNATURE INVALID', 'FAILED', 'DISMISSED', 'PROVIDER_UNAVAILABLE', 'INVALID_ADDRESS'].includes(s)) {

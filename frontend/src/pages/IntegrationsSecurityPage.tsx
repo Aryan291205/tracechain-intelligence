@@ -226,6 +226,12 @@ export function SecurityAuditPage() {
     queryFn: async () => (await api.get('/users')).data,
     retry: false,
   });
+  const { data: anchorData, refetch: refetchAnchor, isFetching: checkingAnchor } = useQuery({
+    queryKey: ['audit-anchor-status'],
+    queryFn: async () => (await api.get('/audit/anchor-status')).data,
+    enabled: false,
+  });
+  const [copiedHash, setCopiedHash] = useState(false);
 
   const verifyMut = useMutation({
     mutationFn: async () => (await api.post('/audit/verify')).data,
@@ -272,6 +278,86 @@ export function SecurityAuditPage() {
           <div className="panel-card p-3"><div className="text-slate-500">Graph Engine</div><div className="mt-0.5 font-mono text-cyan-300">{sysStatus.graph_engine.engine}</div></div>
         </div>
       )}
+
+      <div className="panel-card space-y-3 p-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold text-white">On-Chain Audit Checkpoint Anchor (Ethereum Sepolia)</div>
+            <div className="text-[11px] text-slate-400">
+              Stores only a 32-byte SHA-256 root hash on-chain — zero victim or case data leaves TRACECHAIN.
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {anchorData?.status && <StatusBadge status={anchorData.status} />}
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={() => refetchAnchor()}
+              disabled={checkingAnchor}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingAnchor ? 'animate-spin' : ''}`} />
+              {checkingAnchor ? 'Checking...' : 'Check On-Chain'}
+            </button>
+          </div>
+        </div>
+
+        {anchorData && (
+          <div className="space-y-2 rounded-lg border border-borderline/70 bg-obsidian/70 p-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+              <div>
+                <span className="text-slate-500">Contract: </span>
+                <a
+                  href={anchorData.explorer_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-cyan-300 hover:underline"
+                >
+                  {anchorData.contract_address?.slice(0, 10)}...{anchorData.contract_address?.slice(-6)}
+                </a>
+              </div>
+              <div>
+                <span className="text-slate-500">Authority: </span>
+                <span className="font-mono text-slate-200">
+                  {anchorData.authority ? `${anchorData.authority.slice(0, 8)}...${anchorData.authority.slice(-5)}` : 'Unavailable'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500">Anchored Checkpoints: </span>
+                <span className="font-mono font-semibold text-emerald-300">{anchorData.total_checkpoints ?? 0}</span>
+              </div>
+            </div>
+
+            {anchorData.local_head_hash && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borderline/60 pt-2">
+                <div className="min-w-0">
+                  <span className="text-slate-500">Current Local Head Hash (events: {anchorData.local_total_events}): </span>
+                  <span className="break-all font-mono text-[10.5px] text-amber-200">{anchorData.local_head_hash}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary py-1 text-[11px]"
+                  onClick={() => {
+                    navigator.clipboard.writeText(anchorData.local_head_hash);
+                    setCopiedHash(true);
+                    setTimeout(() => setCopiedHash(false), 1500);
+                  }}
+                >
+                  {copiedHash ? 'Copied!' : 'Copy Hash'}
+                </button>
+              </div>
+            )}
+
+            {anchorData.anchored && anchorData.anchored_at && (
+              <NoticeBox tone="green">
+                Verified on Ethereum Sepolia! Anchored at {new Date(anchorData.anchored_at).toLocaleString()}.
+              </NoticeBox>
+            )}
+            {anchorData.status === 'UNAVAILABLE' && (
+              <NoticeBox tone="amber">Could not reach Sepolia RPC: {anchorData.error}</NoticeBox>
+            )}
+          </div>
+        )}
+      </div>
 
       {pubKeys && (
         <div className="panel-card space-y-3 p-4 text-xs">

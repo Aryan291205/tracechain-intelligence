@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     # Blockchain providers
     ETHEREUM_RPC_URL: str = "https://ethereum-rpc.publicnode.com"
     SEPOLIA_RPC_URL: str = "https://ethereum-sepolia-rpc.publicnode.com"
+    SEPOLIA_ANCHOR_CONTRACT: str = "0x4c5F9FFB903592F02e3dB2126c784CA5430FB085"
     ETHERSCAN_API_KEY: str = ""
     ETHERSCAN_API_BASE: str = "https://api.etherscan.io/v2/api"
     BLOCKSCOUT_ETH_API: str = "https://eth.blockscout.com/api/v2"

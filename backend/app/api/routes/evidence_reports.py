@@ -11,6 +11,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.permissions import UserRole, assert_case_access, get_accessible_case_ids, require_roles
 from app.cryptography.vault import compute_merkle_root, get_crypto_manager, sha256_bytes
+from app.evidence.anchor import check_onchain_anchor
 from app.evidence.audit import append_audit_event, verify_audit_chain
 from app.evidence.storage import retrieve_decrypted_object, store_encrypted_object, validate_upload
 from app.models.entities import AuditEvent, EvidenceItem, InvestigationCase, Report, User
@@ -255,6 +256,22 @@ class EnvelopeDecryptRequest(BaseModel):
 class VerifySignatureRequest(BaseModel):
     manifest: Dict[str, Any]
     signature_b64: str
+
+
+@router.get("/audit/anchor-status")
+def audit_anchor_status(
+    hash: Optional[str] = None,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Checks the deployed Ethereum Sepolia TraceChainAnchor contract (read-only)."""
+    chain = verify_audit_chain(db)
+    target_hash = hash or chain["head_hash"]
+    onchain = check_onchain_anchor(target_hash)
+    onchain["local_head_hash"] = f"0x{chain['head_hash']}"
+    onchain["local_total_events"] = chain["total_events"]
+    onchain["local_chain_valid"] = chain["valid"]
+    return onchain
 
 
 @router.get("/security/public-keys")
