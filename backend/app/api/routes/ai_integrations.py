@@ -255,7 +255,7 @@ async def sahyog_inbound_wallet_webhook(
 
     data = await request.json()
     ticket_id = str(data.get("sahyog_ticket_id") or f"SHG-INC-{uuid.uuid4().hex[:6].upper()}")
-    addr = str(data.get("wallet_address") or "").strip()
+    addr = str(data.get("wallet_address") or "").strip().strip('"').strip("'")
     network = str(data.get("network") or "").strip().lower()
     prefer_live = bool(data.get("prefer_live_blockchain", True))
 

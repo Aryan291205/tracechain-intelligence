@@ -62,7 +62,7 @@ export function IntegrationsPage() {
   const inboundMut = useMutation({
     mutationFn: async () =>
       (await api.post('/integrations/sahyog/trigger-sandbox-inbound', {
-        wallet_address: hookAddr,
+        wallet_address: hookAddr.trim().replace(/^["']+|["']+$/g, ''),
         network: hookNet,
         prefer_live_blockchain: true,
       })).data,
@@ -144,21 +144,51 @@ export function IntegrationsPage() {
             {inboundMut.isPending ? 'Processing...' : 'Run Auto-Trace'}
           </button>
         </div>
-        {hookResult?.ticket?.tracechain_response && (
-          <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-obsidian/70 p-3 text-xs">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div><span className="text-slate-500">Ticket:</span> <span className="font-mono text-cyan-300">{hookResult.sahyog_ticket_id || hookResult.ticket?.sahyog_ticket_id}</span></div>
-              <div><span className="text-slate-500">Nearest VASP:</span> <span className="font-medium text-emerald-300">{hookResult.ticket.tracechain_response.nearest_vasp?.vasp_name || 'None matched'}</span></div>
-              <div><span className="text-slate-500">Status:</span> <span className="text-slate-200">{hookResult.ticket.tracechain_response.attribution_status || 'Completed'}</span></div>
+        {hookResult?.ticket?.tracechain_response && (() => {
+          const resp = hookResult.ticket.tracechain_response;
+          const r = resp.result || resp;
+          const vaspLabel =
+            typeof r.nearest_vasp === 'string'
+              ? r.nearest_vasp
+              : r.nearest_vasp?.vasp_name || r.nearest_vasp?.name || 'None matched';
+          const crawled = r.multi_hop_crawl_summary?.wallets_crawled ?? 0;
+          const newTxs = r.multi_hop_crawl_summary?.total_new_live_txs ?? r.transactions_ingested ?? 0;
+          const freezeCnt = Array.isArray(r.freeze_review_candidates) ? r.freeze_review_candidates.length : 0;
+          return (
+            <div className="space-y-2.5 rounded-lg border border-emerald-500/25 bg-obsidian/70 p-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <div>
+                  <div className="text-[10.5px] text-slate-500">Ticket</div>
+                  <div className="mt-0.5 font-mono text-cyan-300">{r.sahyog_ticket_id || hookResult.sahyog_ticket_id}</div>
+                </div>
+                <div>
+                  <div className="text-[10.5px] text-slate-500">Nearest VASP</div>
+                  <div className={`mt-0.5 font-semibold ${vaspLabel !== 'None matched' ? 'text-emerald-300' : 'text-slate-300'}`}>
+                    {vaspLabel}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10.5px] text-slate-500">Attribution</div>
+                  <div className="mt-0.5"><StatusBadge status={r.attribution_status || 'UNKNOWN'} /></div>
+                </div>
+                <div>
+                  <div className="text-[10.5px] text-slate-500">Live Crawl</div>
+                  <div className="mt-0.5 font-mono text-slate-200">{crawled} wallet(s) · {newTxs} new tx(s)</div>
+                </div>
+                <div>
+                  <div className="text-[10.5px] text-slate-500">Freeze Candidates</div>
+                  <div className="mt-0.5 font-mono text-amber-300">{freezeCnt} flagged</div>
+                </div>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Raw Response</summary>
+                <pre className="mt-2 overflow-x-auto rounded bg-obsidian p-2.5 font-mono text-[10.5px] text-emerald-300">
+                  {JSON.stringify(resp, null, 2)}
+                </pre>
+              </details>
             </div>
-            <details>
-              <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">Raw Response</summary>
-              <pre className="mt-2 overflow-x-auto rounded bg-obsidian p-2.5 font-mono text-[10.5px] text-emerald-300">
-                {JSON.stringify(hookResult.ticket.tracechain_response, null, 2)}
-              </pre>
-            </details>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
