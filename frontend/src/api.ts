@@ -1,7 +1,9 @@
 import axios from 'axios';
 
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   timeout: 90000,
 });
 
@@ -22,7 +24,7 @@ api.interceptors.response.use(
       if (refresh) {
         orig._retry = true;
         try {
-          const { data } = await axios.post('/api/v1/auth/refresh', { refresh_token: refresh });
+          const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refresh_token: refresh });
           sessionStorage.setItem('tc_access_token', data.access_token);
           sessionStorage.setItem('tc_refresh_token', data.refresh_token);
           orig.headers.Authorization = `Bearer ${data.access_token}`;
